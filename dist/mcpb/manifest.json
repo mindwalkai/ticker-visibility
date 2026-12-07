@@ -7,43 +7,97 @@
   "long_description": "Connects Claude Desktop to the company's own investor-facts MCP server at https://agent.mindwalkai.com/mcp.\n\nEverything the server returns is already public: the company's published facts (each with the filing that states it), its SEC filings from EDGAR with every document inside identified in plain language, the text of press releases, shareholder letters, financial statements and MD&A word for word as filed, and a keyword search over all of it. No price data, no estimates, no investment advice. No sign-in.\n\nAbout MindWalk: MindWalk Holdings Corp. (NASDAQ: HYFT) is a Bio-Native AI company building the BioIntelligence infrastructure that life sciences AI and agentic AI require. Its HYFT® Technology powers ReefIQ™, the biological data substrate that provides context for life sciences, and LensAI™, the reasoning and application layer for drug discovery. Value compounds in the HYFT representation layer, not in any individual AI model.",
   "author": {
     "name": "MindWalk Holdings Corp.",
+    "email": "investors@mindwalkai.com",
     "url": "https://www.mindwalkai.com/"
   },
   "homepage": "https://www.mindwalkai.com/connect-your-assistant",
   "documentation": "https://agent.mindwalkai.com/facts.md",
   "support": "https://ir.mindwalkai.com/",
   "license": "Apache-2.0",
-  "keywords": ["HYFT", "MindWalk", "investor relations", "SEC filings", "EDGAR", "Nasdaq", "biotech"],
+  "keywords": [
+    "HYFT",
+    "MindWalk",
+    "investor relations",
+    "SEC filings",
+    "EDGAR",
+    "Nasdaq",
+    "biotech"
+  ],
   "server": {
     "type": "node",
     "entry_point": "node_modules/mcp-remote/dist/proxy.js",
     "mcp_config": {
       "command": "node",
-      "args": ["${__dirname}/node_modules/mcp-remote/dist/proxy.js", "https://agent.mindwalkai.com/mcp"],
+      "args": [
+        "${__dirname}/node_modules/mcp-remote/dist/proxy.js",
+        "https://agent.mindwalkai.com/mcp"
+      ],
       "env": {}
     }
   },
   "tools": [
-    { "name": "describe", "description": "One-paragraph description plus identity, listing, classification and reporting facts, with sources." },
-    { "name": "recent_filings", "description": "Most recent SEC filings from EDGAR with form, date and document link." },
-    { "name": "filing_index", "description": "Filings with every document inside identified in plain language, five years back; optional form filter." },
-    { "name": "filing_text", "description": "The full text of one filed document, word for word as filed." },
-    { "name": "financials", "description": "Figures as reported in the filings' XBRL, in the reporting currency." },
-    { "name": "press_releases", "description": "Recent press releases from the filings." },
-    { "name": "history", "description": "Dated corporate events, each with the filing that states it." },
-    { "name": "upcoming_events", "description": "Earnings dates, conferences and milestones with confirmation status." },
-    { "name": "faq", "description": "Frequently asked questions with the company's own answers." },
-    { "name": "search", "description": "Keyword search over facts, FAQ, financials, filings and document text; returns ids for fetch." },
-    { "name": "fetch", "description": "The full text behind a search result id." },
-    { "name": "ask", "description": "A question answered only from the published facts; disabled unless the host enables it." }
+    {
+      "name": "describe",
+      "description": "One-paragraph description plus identity, listing, classification and reporting facts, with sources."
+    },
+    {
+      "name": "recent_filings",
+      "description": "Most recent SEC filings from EDGAR with form, date and document link."
+    },
+    {
+      "name": "filing_index",
+      "description": "Filings with every document inside identified in plain language, five years back; optional form filter."
+    },
+    {
+      "name": "filing_text",
+      "description": "The full text of one filed document, word for word as filed."
+    },
+    {
+      "name": "financials",
+      "description": "Figures as reported in the filings' XBRL, in the reporting currency."
+    },
+    {
+      "name": "press_releases",
+      "description": "Recent press releases from the filings."
+    },
+    {
+      "name": "history",
+      "description": "Dated corporate events, each with the filing that states it."
+    },
+    {
+      "name": "upcoming_events",
+      "description": "Earnings dates, conferences and milestones with confirmation status."
+    },
+    {
+      "name": "faq",
+      "description": "Frequently asked questions with the company's own answers."
+    },
+    {
+      "name": "search",
+      "description": "Keyword search over facts, FAQ, financials, filings and document text; returns ids for fetch."
+    },
+    {
+      "name": "fetch",
+      "description": "The full text behind a search result id."
+    },
+    {
+      "name": "ask",
+      "description": "A question answered only from the published facts; disabled unless the host enables it."
+    }
   ],
   "tools_generated": false,
   "compatibility": {
     "claude_desktop": ">=0.10.0",
-    "platforms": ["darwin", "win32", "linux"],
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
     "runtimes": {
       "node": ">=18.0.0"
     }
   },
-  "privacy_policies": ["https://www.mindwalkai.com/privacy"]
+  "privacy_policies": [
+    "https://www.mindwalkai.com/privacy"
+  ]
 }

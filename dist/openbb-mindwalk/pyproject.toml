@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-authors = [{ name = "MindWalk Holdings Corp." }]
+authors = [{ name = "MindWalk Holdings Corp.", email = "investors@mindwalkai.com" }]
 keywords = ["openbb", "HYFT", "MindWalk", "SEC", "EDGAR", "filings", "investor relations"]
 classifiers = [
     "Development Status :: 4 - Beta",
