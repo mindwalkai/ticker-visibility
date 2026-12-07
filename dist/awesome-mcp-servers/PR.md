@@ -2,7 +2,7 @@
 
 Two lists, two PRs, both maintained by punkpeye on GitHub. Each is one added line in `README.md`, alphabetical within its section. Open the fork and the PR from the company's GitHub account after the public repository exists (the first list links to a repository; its contributing rules require a Glama badge or backlink in that repository's README, which the README already carries).
 
-Replace `<org>/<repo>` with the public repository's path before opening either PR.
+The repository path is mindwalkai/ticker-visibility.
 
 ## 1. awesome-mcp-servers (https://github.com/punkpeye/awesome-mcp-servers)
 
@@ -11,7 +11,7 @@ Section: `### 💰 Finance & Fintech`. Legend: 🐍 Python, ☁️ cloud service
 Line to add (alphabetical by repository owner):
 
 ```markdown
-- [<org>/<repo>](https://github.com/<org>/<repo>) [![<org>/<repo> MCP server](https://glama.ai/mcp/servers/<org>/<repo>/badges/score.svg)](https://glama.ai/mcp/servers/<org>/<repo>) 🐍 ☁️ 🏠 🍎 🪟 🐧 - Read-only investor facts of MindWalk Holdings Corp. (Nasdaq: HYFT) from the company itself: published facts with their SEC sources, five years of EDGAR filings with every document explained, filed documents word for word, keyword search and fetch. No API key, no price data. Hosted at agent.mindwalkai.com/mcp; one profile YAML per issuer to self-host.
+- [mindwalkai/ticker-visibility](https://github.com/mindwalkai/ticker-visibility) [![mindwalkai/ticker-visibility MCP server](https://glama.ai/mcp/servers/mindwalkai/ticker-visibility/badges/score.svg)](https://glama.ai/mcp/servers/mindwalkai/ticker-visibility) 🐍 ☁️ 🏠 🍎 🪟 🐧 - Read-only investor facts of MindWalk Holdings Corp. (Nasdaq: HYFT) from the company itself: published facts with their SEC sources, five years of EDGAR filings with every document explained, filed documents word for word, keyword search and fetch. No API key, no price data. Hosted at agent.mindwalkai.com/mcp; one profile YAML per issuer to self-host.
 ```
 
 PR title: `Add MindWalk Investor Facts (issuer-published SEC filings, HYFT)`
