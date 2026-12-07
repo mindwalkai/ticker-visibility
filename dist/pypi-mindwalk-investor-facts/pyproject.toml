@@ -1,0 +1,54 @@
+[project]
+name = "mindwalk-investor-facts"
+version = "0.1.0"
+description = "Thin Python client for the public investor-facts server of MindWalk Holdings Corp. (Nasdaq: HYFT): company facts, SEC filings explained, filed documents word for word, keyword search."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "MindWalk Holdings Corp." }]
+keywords = ["HYFT", "MindWalk", "SEC", "EDGAR", "filings", "investor relations", "MCP", "model context protocol"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Office/Business :: Financial :: Investment",
+    "Typing :: Typed",
+]
+dependencies = ["httpx>=0.27"]
+
+[project.urls]
+Homepage = "https://agent.mindwalkai.com/"
+Documentation = "https://agent.mindwalkai.com/openapi.json"
+"Connect your assistant" = "https://www.mindwalkai.com/connect-your-assistant"
+"SEC filings" = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001715925"
+
+[dependency-groups]
+dev = ["pytest>=8", "respx>=0.21"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mindwalk_investor_facts"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 160
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]

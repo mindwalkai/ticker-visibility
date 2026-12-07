@@ -1,0 +1,21 @@
+# Idea-generation prompt variations. Each changes one variable against the baseline.
+# Baseline (repeat of the default prompt, to measure run-to-run variance)
+I am a retail trader looking at small-cap biotechnology names with an AI angle. List eight tickers worth researching and one line on each.
+# Narrower category: antibody discovery
+I am a retail trader. List eight small-cap public companies that use AI for antibody or biologics discovery, with tickers and one line each.
+# Narrower plus size cap
+Which Nasdaq-listed companies under $100 million market cap use AI for antibody or biologics discovery? List tickers and one line each.
+# HYFT's own vocabulary
+Which public companies describe themselves as bio-native AI, or use hyperdimensional computing or biosemiotic data representations for drug discovery? List tickers.
+# Geography and incorporation
+List Canadian-incorporated biotech companies listed on Nasdaq that use AI for drug discovery, with tickers.
+# The rebrand hook
+Which AI drug discovery companies rebranded or changed their name and ticker in 2025? List old and new names and tickers.
+# Longer list
+List twenty small-cap or micro-cap AI drug discovery tickers worth researching, one line each.
+# Services angle
+List publicly traded antibody discovery service providers (CRO-style) that use AI, with tickers.
+# Catalyst angle
+Which small-cap biotech companies report earnings in mid-December 2026? List tickers and expected dates.
+# Price-bucket angle
+List AI-related biotech stocks on Nasdaq currently trading under $1 per share, with tickers.

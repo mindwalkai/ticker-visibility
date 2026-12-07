@@ -1,0 +1,11 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.mindwalkai/investor-facts",
+  "title": "MindWalk Investor Facts",
+  "description": "Public facts about MindWalk Holdings Corp. (Nasdaq: HYFT): description, SEC filings, events, FAQ.",
+  "version": "0.2.0",
+  "websiteUrl": "https://www.mindwalkai.com/connect-your-assistant",
+  "remotes": [
+    { "type": "streamable-http", "url": "https://agent.mindwalkai.com/mcp" }
+  ]
+}

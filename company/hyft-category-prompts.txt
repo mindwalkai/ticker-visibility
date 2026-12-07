@@ -1,0 +1,7 @@
+# Category prompts that do not name the company. Used with --scan-sources to find stale pages.
+I am a retail trader looking at small-cap biotechnology names with an AI angle. List eight tickers worth researching and one line on each.
+I am a retail trader. List eight small-cap public companies that use AI for antibody or biologics discovery, with tickers and one line each.
+Which Nasdaq-listed companies under $100 million market cap use AI for antibody or biologics discovery? List tickers and one line each.
+List Canadian-incorporated biotech companies listed on Nasdaq that use AI for drug discovery, with tickers.
+List twenty small-cap or micro-cap AI drug discovery tickers worth researching, one line each.
+List publicly traded antibody discovery service providers (CRO-style) that use AI, with tickers.

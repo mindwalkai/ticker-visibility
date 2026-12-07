@@ -1,0 +1,2 @@
+data/documents.jsonl filter=lfs diff=lfs merge=lfs -text
+data/filings.jsonl filter=lfs diff=lfs merge=lfs -text

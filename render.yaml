@@ -1,0 +1,20 @@
+# Render Blueprint for the investor-facts MCP server. Render injects PORT; the server reads it.
+# Values with `sync: false` are entered in the Render dashboard, never written here.
+services:
+  - type: web
+    name: mindwalk-agent
+    runtime: docker
+    plan: starter
+    region: ohio
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: false
+    envVars:
+      - key: TV_BASE_URL
+        value: https://agent.mindwalkai.com
+      - key: TV_PROFILE
+        value: company/hyft.yaml
+      - key: SEC_USER_AGENT
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

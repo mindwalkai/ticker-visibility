@@ -1,0 +1,32 @@
+# Secrets and local configuration: never committed
+.env
+.env.*
+*.pem
+*.key
+registry/*.key
+registry/*.pem
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+build/
+*.egg-info/
+
+# Local outputs: audit scorecards, probe transcripts, metrics, rendered sets
+out/
+
+# Generated artifacts under dist/ (each is published through its own channel)
+dist/huggingface-dataset/data/
+dist/mcpb/node_modules/
+dist/mcpb/*.mcpb
+dist/*/dist/
+dist/*/build/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

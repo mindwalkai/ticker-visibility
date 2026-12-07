@@ -1,0 +1,15 @@
+.venv
+.git
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+out
+tests
+docs
+*.md
+!README.md
+fly.toml
+render.yaml
+.env
+.env.*

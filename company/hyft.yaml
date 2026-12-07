@@ -1,0 +1,225 @@
+# Canonical profile for MindWalk Holdings Corp. (Nasdaq: HYFT)
+# Values marked in needs_confirmation were taken from public third-party pages on 2026-11-30
+# and must be confirmed by the company before this file is published anywhere.
+
+legal_name: MindWalk Holdings Corp.
+short_name: MindWalk
+former_names:
+  - ImmunoPrecise Antibodies Ltd.
+# one_liner and description together are the Communications Bible v2.1 short-form boilerplate (Section 38), verbatim.
+one_liner: is a Bio-Native AI company building the BioIntelligence infrastructure that life sciences AI and agentic AI require.
+description: >-
+  Its HYFT® Technology powers ReefIQ™, the biological data substrate that provides context for
+  life sciences, and LensAI™, the reasoning and application layer for drug discovery. Value
+  compounds in the HYFT representation layer, not in any individual AI model.
+founded: 1983
+headquarters_city: Austin
+headquarters_region: Texas
+headquarters_country: United States
+incorporation_jurisdiction: British Columbia, Canada
+employees: 77
+website: https://www.mindwalkai.com
+ir_url: https://ir.mindwalkai.com
+connect_url: https://www.mindwalkai.com/connect-your-assistant
+
+listing:
+  ticker: HYFT
+  exchange: XNAS
+  exchange_display: Nasdaq
+  cik: "0001715925"
+  cusip: "602687105"
+  isin: CA6026871054
+  sic: "2834"
+  sic_description: Pharmaceutical Preparations
+  sector: Healthcare
+  industry: Biotechnology
+  options_listed: true
+  trading_currency: USD
+
+reporting:
+  filer_type: foreign_private_issuer
+  fiscal_year_end: "04-30"
+  reporting_currency: CAD
+  periodic_forms: [20-F, 6-K]
+
+executives:
+  - name: Jennifer Bath
+    title: President and Chief Executive Officer
+
+products:
+  - name: HYFT® Technology
+    summary: Proprietary, function-aware representation of biology.
+  - name: ReefIQ™
+    summary: The biological data substrate that provides context for life sciences, powered by HYFT® Technology.
+  - name: LensAI™
+    summary: Reasoning and application layer for target discovery, candidate diligence and portfolio decision support.
+  - name: Antibody discovery services
+    summary: Wet-lab discovery, engineering and characterization services for pharmaceutical and biotech partners.
+
+pipeline: []
+
+# Only company-confirmed events belong here. Vendor-estimated earnings dates are not published.
+events: []
+
+faq:
+  - question: What does MindWalk do?
+    answer: MindWalk is a Bio-Native AI company building the BioIntelligence infrastructure that life sciences AI and agentic AI require. Its HYFT® Technology powers ReefIQ™ and LensAI™, and it provides antibody discovery services to pharmaceutical and biotechnology partners.
+  - question: Where is MindWalk listed?
+    answer: Common shares trade on the Nasdaq Capital Market under the ticker HYFT.
+  - question: Is MindWalk a US company?
+    answer: The company is incorporated in British Columbia, Canada, files with the SEC as a foreign private issuer (Form 20-F annual report, Form 6-K current reports), reports in Canadian dollars, and is headquartered in Austin, Texas.
+  - question: What was the company's previous name?
+    answer: The company was known as ImmunoPrecise Antibodies Ltd. until September 2025, when it became MindWalk Holdings Corp.
+  - question: Is IPA still the ticker?
+    answer: No. IPA no longer trades. The common shares trade on the Nasdaq Capital Market as HYFT. Any list that shows the company as "ImmunoPrecise Antibodies (IPA)" is out of date.
+  - question: When is the fiscal year end?
+    answer: April 30.
+
+contacts:
+  - role: Investor Relations
+    email: investors@mindwalkai.com
+
+# Social and registry links as listed in the corporate site's own Organization schema (checked 2026-12-02).
+social:
+  linkedin: https://www.linkedin.com/company/mindwalkcorp
+  x: https://x.com/mindwalkcorp
+  youtube: https://www.youtube.com/@mindwalkAI
+  medium: https://medium.com/@mindwalkcorp
+  crunchbase: https://www.crunchbase.com/organization/mindwalk-holdings
+  wikidata: https://www.wikidata.org/wiki/Q30282844
+  nasdaq: https://www.nasdaq.com/market-activity/stocks/hyft
+
+keywords:
+  - Bio-Native AI
+  - BioIntelligence infrastructure
+  - HYFT Technology
+  - ReefIQ
+  - LensAI
+  - biologics discovery
+  - antibody discovery
+  - AI drug discovery
+  - epitope mapping
+
+# Confirmed 2026-12-02 against the Form 20-F for FY2026 (filed 2026-07-23): headquarters (Austin principal
+# executive office), employees (77 at 2026-04-30), executives, name change 2025-09-03, HYFT trading 2025-09-04,
+# CUSIP/ISIN (6-K 2026-09-21). ir_url is linked from the corporate site. Description is Bible Section 38.
+# Confirmed 2026-12-02: IR contact investors@mindwalkai.com (6-K press releases 2026-11-24 and 2026-12-01);
+# LinkedIn slug mindwalkcorp (linked from the corporate site footer).
+needs_confirmation: []
+
+# Where each fact comes from. Dates are filing dates. Confirmed against the documents on 2026-12-02 and 2026-12-03.
+citations:
+  legal_name:
+    document: Form 20-F for the fiscal year ended April 30, 2026
+    date: 2026-07-23
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+    note: Cover page and Item 4.A
+  former_names:
+    document: Form 20-F for the fiscal year ended April 30, 2026
+    date: 2026-07-23
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+    note: Item 4.A, name change effective September 3, 2025
+  name_change:
+    document: Form 20-F for the fiscal year ended April 30, 2026
+    date: 2026-07-23
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+    note: Item 4.A, "On September 3, 2025, the Company changed its name to MindWalk Holdings Corp."
+  ticker_change:
+    document: Form 20-F for the fiscal year ended April 30, 2026
+    date: 2026-07-23
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+    note: Item 4.A, trading under HYFT effective September 4, 2025
+  headquarters:
+    document: Form 20-F for the fiscal year ended April 30, 2026
+    date: 2026-07-23
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+    note: Cover page, address of principal executive offices
+  incorporation_jurisdiction:
+    document: Form 20-F for the fiscal year ended April 30, 2026
+    date: 2026-07-23
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+    note: Item 4.A, continued into British Columbia on September 2, 2016
+  founded:
+    document: Form 20-F for the fiscal year ended April 30, 2026
+    date: 2026-07-23
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+    note: Note 1 to the financial statements gives the Alberta incorporation as 1983; Item 4.A prints 1993. The company's own heritage figure is 1983.
+  employees:
+    document: Form 20-F for the fiscal year ended April 30, 2026
+    date: 2026-07-23
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+    note: Item 6.D, 77 employees at April 30, 2026
+  executives:
+    document: Form 20-F for the fiscal year ended April 30, 2026
+    date: 2026-07-23
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+    note: Item 6.A
+  fiscal_year_end:
+    document: Form 20-F for the fiscal year ended April 30, 2026
+    date: 2026-07-23
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+    note: Fiscal year ends April 30
+  identifiers:
+    document: Form 6-K, press release of September 21, 2026
+    date: 2026-09-21
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526396193/press_release_sep_21_202.htm
+    note: New CUSIP 602687105 and ISIN CA6026871054; CIK and file number 001-39530 from EDGAR
+  description:
+    document: MindWalk Communications Bible v2.1, Section 38 (company boilerplate)
+    date: 2026-07-01
+    url: https://www.mindwalkai.com/
+    note: Verbatim short-form boilerplate, also on www.mindwalkai.com
+
+# Dated corporate events with their sources. Only what a filing states.
+history:
+  - date: 2016-09-02
+    title: ImmunoPrecise Antibodies Ltd. continued from Alberta into British Columbia
+    source:
+      document: Form 20-F for the fiscal year ended April 30, 2026
+      date: 2026-07-23
+      url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+      note: Item 4.A
+  - date: 2020-11-09
+    title: Applied to list the common shares on the Nasdaq Capital Market under the symbol IPA
+    detail: Registration statement on Form F-10; the shares were then quoted on the TSX Venture Exchange and the OTCQB.
+    source:
+      document: Form F-10
+      date: 2020-11-09
+      url: https://www.sec.gov/Archives/edgar/data/1715925/000119312520288544/d800188df10.htm
+  - date: 2022-04-14
+    title: Acquisition of BioStrand BV completed
+    detail: BioStrand, a Belgian company, brought the HYFT technology into the group; it now does business as MindWalk.
+    source:
+      document: Form 20-F for the fiscal year ended April 30, 2026
+      date: 2026-07-23
+      url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+      note: Notes to the financial statements, "On April 14, 2022, BioStrand BV was acquired."
+  - date: 2025-07-07
+    title: Principal executive office shown in Austin, Texas
+    detail: Industrious, 823 Congress Avenue, Suite 300, Austin, Texas 78701, first on the cover of the Form 6-K of July 7, 2025.
+    source:
+      document: Form 6-K
+      date: 2025-07-07
+      url: https://www.sec.gov/Archives/edgar/data/1715925/000095017025094147/press_release_july_7_202.htm
+  - date: 2025-09-03
+    title: Name changed to MindWalk Holdings Corp.
+    source:
+      document: Form 20-F for the fiscal year ended April 30, 2026
+      date: 2026-07-23
+      url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+      note: Item 4.A
+  - date: 2025-09-04
+    title: Nasdaq ticker changed from IPA to HYFT
+    detail: The common shares began trading under HYFT on the Nasdaq Capital Market. IPA no longer trades.
+    source:
+      document: Form 20-F for the fiscal year ended April 30, 2026
+      date: 2026-07-23
+      url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+      note: Item 4.A
+  - date: 2026-09-21
+    title: New CUSIP 602687105 and ISIN CA6026871054
+    detail: Replaced the former CUSIP 45257F200 and ISIN CA45257F2008.
+    source:
+      document: Form 6-K, press release of September 21, 2026
+      date: 2026-09-21
+      url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526396193/press_release_sep_21_202.htm

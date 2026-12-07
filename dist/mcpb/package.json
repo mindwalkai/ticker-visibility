@@ -1,0 +1,10 @@
+{
+  "name": "mindwalk-investor-facts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Desktop extension: MindWalk Holdings Corp. (Nasdaq: HYFT) investor facts and SEC filings over MCP",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "mcp-remote": "0.18.0"
+  }
+}

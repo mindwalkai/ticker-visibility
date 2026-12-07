@@ -1,0 +1,43 @@
+# Fly.io config for the investor-facts MCP server. `fly launch --copy-config --no-deploy` reads this file.
+# Secrets are set with `fly secrets set SEC_USER_AGENT=... ANTHROPIC_API_KEY=...`, never written here.
+app = "mindwalk-agent"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  TV_BASE_URL = "https://agent.mindwalkai.com"
+  TV_PROFILE = "company/hyft.yaml"
+  PORT = "8000"
+  TV_CACHE_DIR = "/data"
+  # IndexNow key. Public by design: it is served at /<key>.txt so the search engines can verify the host.
+  INDEXNOW_KEY = "5bf4327f0df31924279c41ccf9f48837"
+  # Search engine ownership files, public by design: Search Console reads /<token>.html, Bing reads /BingSiteAuth.xml.
+  GOOGLE_SITE_VERIFICATION = "googlebcf625fef8ef3785"
+  BING_SITE_AUTH = "62A736369C8BAC7DCFF61E02A254B261"
+  # Glama ownership claim for the connector listing; served at /mcp/.well-known/glama.json. Public by design.
+  GLAMA_CLAIM = "glama_claim_2beo2jTw0qiJDgTgp3602_BoomsQHrgH"
+
+# One small volume keeps the five-year filing crawl, the converted texts, the counters and the IndexNow record across deploys.
+[mounts]
+  source = "tv_cache"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
