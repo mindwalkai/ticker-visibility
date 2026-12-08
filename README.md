@@ -60,7 +60,7 @@ To add the server to an assistant without writing code: https://www.mindwalkai.c
 
 ## How it works
 
-One canonical profile, `company/hyft.yaml`, holds the facts. Each fact cites the filing it comes from. Everything else renders from that file, or is read live from EDGAR. The server carries no company-specific logic: a second issuer is a second profile YAML, its own container and hostname.
+One canonical profile, `company/hyft.yaml`, holds the facts. Each fact cites the filing it comes from. Everything else renders from that file, or is read live from EDGAR. The sections the company releases only with its quarterly results (share structure, registration statements, corrections to third-party data) live in a sibling file, `company/hyft.gated.yaml`, which this repository does not track. The loader merges it when it sits next to the profile; without it those sections are simply absent and the three tools that serve them are not offered. The server carries no company-specific logic: a second issuer is a second profile YAML, its own container and hostname.
 
 ```powershell
 uv sync
@@ -107,11 +107,11 @@ uv run pytest -q
 uvx ruff check
 ```
 
-Parsers are tested on captured filing text, gates on synthetic observations, renderers on the HYFT profile, the server on an in-process client. No test touches the network.
+Parsers are tested on captured filing text, gates on synthetic observations, renderers on the HYFT profile, the server on an in-process client. No test touches the network. Tests that need the gated companion file skip themselves in a checkout that does not have it.
 
 ## Adding a company
 
-Copy `company/hyft.yaml`, fill it from filings and the company's own materials, list anything taken from vendors under `needs_confirmation`, then run `audit`, `render` and `serve`. The layout the server exposes (facts page, filing index, verbatim documents, MCP tools, agent card, OpenAPI file) is the same for every issuer, so clients written against one host work against the next.
+Copy `company/hyft.yaml`, fill it from filings and the company's own materials, list anything taken from vendors under `needs_confirmation`, then run `audit`, `render` and `serve`. Anything you want to keep out of your own public tree can go in `<profile>.gated.yaml` next to it, with top-level keys the profile itself does not use. The layout the server exposes (facts page, filing index, verbatim documents, MCP tools, agent card, OpenAPI file) is the same for every issuer, so clients written against one host work against the next.
 
 ## About MindWalk
 

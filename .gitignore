@@ -30,3 +30,6 @@ dist/*/build/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Gated profile sections: kept out of the tracked tree on purpose, merged by the loader when present
+company/*.gated.yaml

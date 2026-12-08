@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import requires_gated
 from ticker_visibility.model import load_profile
 from ticker_visibility.probe.assistant import (
     AssistantAnswer,
@@ -118,6 +119,7 @@ def test_probe_report_handles_missing_grade_and_escapes_pipes(profile):
     assert "p\\|1" in report
 
 
+@requires_gated
 async def test_server_tools_and_live_resources(profile):
     server = build_server(PROFILE, "http://127.0.0.1:8000", ask_enabled=False, gated=False)
     tools = {t.name for t in await server.list_tools()}

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import requires_gated
 from ticker_visibility.model import Event, load_profile
 from ticker_visibility.render import render_all
 
@@ -64,6 +65,7 @@ def test_profile_publishes_no_unconfirmed_events_or_fields(profile):
     assert profile.needs_confirmation == []
 
 
+@requires_gated
 def test_agent_card_has_five_skills_and_provider(surfaces):
     card = json.loads(surfaces["/.well-known/agent-card.json"])
     assert card["protocolVersion"] == "1.0"

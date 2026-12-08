@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx
 
-from ticker_visibility.model import CompanyProfile
+from ticker_visibility.model import CompanyProfile, profile_text
 from ticker_visibility.server import edgar_data, xbrl_instance
 from ticker_visibility.server.filing_index import parse_index
 
@@ -216,4 +216,4 @@ def run(profile: CompanyProfile, profile_path: Path, quarter_end: date) -> str:
             period = xbrl_instance.fetch_filing_financials(client, profile.listing.cik, filing)
             index = client.get(f"{edgar_data.filing_url(profile.listing.cik, filing['accession'])}{filing['accession']}-index.htm")
             exhibit = statements_url(index.text) if index.is_success else None
-    return build_report(profile, profile_path.read_text(encoding="utf-8"), quarter_end, filing=filing, period=period, statements_url=exhibit)
+    return build_report(profile, profile_text(profile_path), quarter_end, filing=filing, period=period, statements_url=exhibit)

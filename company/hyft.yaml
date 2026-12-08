@@ -223,3 +223,7 @@ history:
       document: Form 6-K, press release of September 21, 2026
       date: 2026-09-21
       url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526396193/press_release_sep_21_202.htm
+
+# Share structure, registration statements and data corrections live in company/hyft.gated.yaml,
+# a sibling file that git ignores. The loader merges it when it is present; without it the gated
+# features are simply off (see load_profile in ticker_visibility/model.py).

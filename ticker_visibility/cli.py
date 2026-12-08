@@ -12,7 +12,7 @@ from rich.table import Table
 from ticker_visibility.audit import consolidate, evaluate_gates, overall_score
 from ticker_visibility.audit.report import render_report
 from ticker_visibility.audit.sources import fetch_all
-from ticker_visibility.model import load_profile
+from ticker_visibility.model import gated_companion, load_profile
 from ticker_visibility.render import render_all
 
 app = typer.Typer(help="Make a ticker legible to AI trading bots, signal platforms and assistants.", no_args_is_help=True)
@@ -76,6 +76,11 @@ def render(
     if is_gated() if gated is None else gated:
         p = gated_profile(p)
         console.print("[yellow]Pre-Q2 gate on:[/] share structure, registrations and corrections left out (pass --released to include them)")
+    elif p.capital_structure is None:
+        console.print(
+            f"[yellow]No gated companion:[/] {gated_companion(profile).name} is not next to the profile, "
+            "so share structure, registrations and corrections are not in this output"
+        )
     for path, body in render_all(p, base_url, agents=agents, agent_base_url=agent_base_url).items():
         target = out / path.lstrip("/")
         target.parent.mkdir(parents=True, exist_ok=True)

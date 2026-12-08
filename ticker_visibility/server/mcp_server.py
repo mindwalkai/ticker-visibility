@@ -386,7 +386,7 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
             "markdown": page,
         }
 
-    if not gate:
+    if not gate and profile.capital_structure is not None:  # off when gated, and off when the gated companion file is not in this checkout
 
         @server.tool(
             title="Capital structure",
@@ -531,7 +531,7 @@ def _instructions(profile: CompanyProfile, gate: bool) -> str:
     head = f"Public facts about {profile.legal_name} ({profile.listing.exchange_display}: {profile.ticker}). Everything here is already public. Use describe first. "
     gated = (
         ""
-        if gate
+        if gate or profile.capital_structure is None
         else "capital_structure gives filed share counts and dilutive instruments; registration_statements gives shelf (F-3) status; "
         "data_corrections lists what third-party data pages often get wrong; "
     )

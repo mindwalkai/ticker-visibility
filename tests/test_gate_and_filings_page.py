@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
+from tests.conftest import requires_gated
 from ticker_visibility.model import load_profile
 from ticker_visibility.render import render_all
 from ticker_visibility.render.surfaces import FILINGS_JSON_PATH, FILINGS_MD_PATH
@@ -101,6 +102,7 @@ def test_gate_defaults_on_and_releases_with_the_environment_variable(monkeypatch
     assert is_gated() is True
 
 
+@requires_gated
 def test_gated_profile_drops_only_the_gated_sections(profile):
     g = gated_profile(profile)
     assert g.capital_structure is None and g.registrations == [] and g.data_corrections == []
@@ -120,6 +122,7 @@ async def test_gated_server_hides_the_gated_tools_and_the_usd_block():
     assert "capital_structure" not in instructions and "filing_index" in instructions
 
 
+@requires_gated
 async def test_released_server_exposes_everything():
     server = build_server(PROFILE, "https://agent.example.com", ask_enabled=False, gated=False)
     tools = {t.name for t in await server.list_tools()}
@@ -141,6 +144,7 @@ def test_gated_surfaces_carry_no_share_structure_but_do_link_the_filings_page(pr
     assert any(r["url"].endswith("/filings.md") for r in ard["resources"])
 
 
+@requires_gated
 def test_released_surfaces_still_carry_everything(profile):
     out = render_all(profile, "https://agent.example.com")
     assert "## Share structure" in out["/facts.md"]
@@ -195,6 +199,7 @@ def test_serve_warm_up_is_off_in_tests_and_on_for_the_cli(monkeypatch):
     assert calls == ["warm"]
 
 
+@requires_gated
 def test_render_command_follows_the_gate(tmp_path, monkeypatch):
     from typer.testing import CliRunner
 

@@ -233,7 +233,47 @@ class CompanyProfile(BaseModel):
         )
 
 
-def load_profile(path: str | Path) -> CompanyProfile:
+GATED_SUFFIX = ".gated.yaml"
+
+
+def gated_companion(path: str | Path) -> Path:
+    """The sibling file holding the sections kept out of the tracked tree, such as company/hyft.gated.yaml next to company/hyft.yaml."""
+    path = Path(path)
+    return path.with_name(path.stem + GATED_SUFFIX)
+
+
+def _read_yaml(path: Path) -> dict:
     with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f)
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} must hold a YAML mapping at the top level")
+    return data
+
+
+def profile_text(path: str | Path) -> str:
+    """The raw YAML text of the profile followed by its gated companion when present, for text scans such as the pre-flight."""
+    path = Path(path)
+    parts = [path.read_text(encoding="utf-8")]
+    companion = gated_companion(path)
+    if companion.exists():
+        parts.append(companion.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
+def load_profile(path: str | Path) -> CompanyProfile:
+    """Load the profile, merging the top-level keys of its gated companion file when that file exists.
+
+    Without the companion the gated sections (share structure, registrations, corrections) are empty and the gated
+    features are simply off. A key present in both files is an error, so the public file can never be overridden silently."""
+    path = Path(path)
+    data = _read_yaml(path)
+    companion = gated_companion(path)
+    if companion.exists():
+        extra = _read_yaml(companion)
+        overlap = sorted(set(data) & set(extra))
+        if overlap:
+            raise ValueError(f"{companion.name} repeats keys of {path.name}: {', '.join(overlap)}")
+        data = {**data, **extra}
     return CompanyProfile.model_validate(data)

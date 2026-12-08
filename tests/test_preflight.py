@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import requires_gated
 from ticker_visibility import preflight
-from ticker_visibility.model import load_profile
+from ticker_visibility.model import load_profile, profile_text
 from ticker_visibility.preflight import Finding, build_report, find_quarter_filing, quarter_label, stale_items, text_mentions
 
 PROFILE = Path(__file__).resolve().parents[1] / "company" / "hyft.yaml"
@@ -47,7 +48,7 @@ def profile():
 
 @pytest.fixture(scope="module")
 def yaml_text():
-    return PROFILE.read_text(encoding="utf-8")
+    return profile_text(PROFILE)
 
 
 def test_quarter_label_names_the_quarter_and_the_one_before():
@@ -63,6 +64,7 @@ def test_find_quarter_filing_matches_the_report_date_only():
     assert find_quarter_filing([Q2_FILING, *FILINGS], date(2026, 7, 31))["accession"] == "0001193125-26-390714"
 
 
+@requires_gated
 def test_stale_items_flag_every_profile_field_still_dated_to_the_old_quarter(profile):
     items = stale_items(profile, Q2_END)
     by_item = {f.item: f for f in items}
@@ -76,6 +78,7 @@ def test_stale_items_flag_every_profile_field_still_dated_to_the_old_quarter(pro
     assert all(isinstance(f, Finding) for f in items)
 
 
+@requires_gated
 def test_stale_items_are_quiet_once_the_profile_is_dated_to_the_new_quarter(profile):
     cs = profile.capital_structure
     fresh = profile.model_copy(
@@ -94,12 +97,14 @@ def test_stale_items_are_quiet_once_the_profile_is_dated_to_the_new_quarter(prof
     assert [f for f in stale_items(fresh, Q2_END) if f.level == "todo"] == []
 
 
+@requires_gated
 def test_text_mentions_finds_lines_naming_the_previous_quarter(yaml_text):
     hits = text_mentions(yaml_text, ("first quarter",))
     assert hits and all("first quarter" in line.lower() for _, line in hits)
     assert text_mentions("nothing here", ("first quarter",)) == []
 
 
+@requires_gated
 def test_report_before_the_filing_says_so_and_still_lists_the_work(profile, yaml_text):
     report = build_report(profile, yaml_text, Q2_END, filing=None, period=None, statements_url=None)
     assert "not on EDGAR yet" in report and "Q2 FY2027" in report
