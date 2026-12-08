@@ -1,6 +1,6 @@
 [project]
 name = "mindwalk-investor-facts"
-version = "0.1.0"
+version = "0.1.1"
 description = "Thin Python client for the public investor-facts server of MindWalk Holdings Corp. (Nasdaq: HYFT): company facts, SEC filings explained, filed documents word for word, keyword search."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -29,6 +29,10 @@ Homepage = "https://agent.mindwalkai.com/"
 Documentation = "https://agent.mindwalkai.com/openapi.json"
 "Connect your assistant" = "https://www.mindwalkai.com/connect-your-assistant"
 "SEC filings" = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001715925"
+Source = "https://github.com/mindwalkai/ticker-visibility/tree/main/dist/pypi-mindwalk-investor-facts"
+Repository = "https://github.com/mindwalkai/ticker-visibility"
+Issues = "https://github.com/mindwalkai/ticker-visibility/issues"
+Changelog = "https://github.com/mindwalkai/ticker-visibility/blob/main/dist/pypi-mindwalk-investor-facts/CHANGELOG.md"
 
 [dependency-groups]
 dev = ["pytest>=8", "respx>=0.21"]

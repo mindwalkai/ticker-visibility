@@ -13,7 +13,7 @@ from openbb_mindwalk.models.filed_document import MindwalkFiledDocumentFetcher
 from openbb_mindwalk.models.filed_documents import MindwalkFiledDocumentsFetcher
 from openbb_mindwalk.models.search import MindwalkSearchFetcher
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 mindwalk_provider = Provider(
     name="mindwalk",

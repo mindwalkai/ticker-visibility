@@ -24,4 +24,4 @@ from mindwalk_investor_facts.client import (
 )
 
 __all__ = ["DEFAULT_BASE_URL", "Document", "InvestorFacts", "InvestorFactsError", "SearchHit", "Tool"]
-__version__ = "0.1.0"
+__version__ = "0.1.1"
