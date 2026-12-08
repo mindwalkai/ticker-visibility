@@ -59,7 +59,12 @@ products:
 pipeline: []
 
 # Only company-confirmed events belong here. Vendor-estimated earnings dates are not published.
-events: []
+events:
+  - date: 2026-12-14
+    title: Second quarter fiscal year 2027 financial results, with a conference call and webcast at 5:00 p.m. Eastern Time
+    kind: earnings
+    confirmed: true
+    url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526490467/hyft-ex99_1.htm
 
 faq:
   - question: What does MindWalk do?

@@ -251,6 +251,7 @@ async def test_server_tools_carry_titles_and_read_only_hints(profile):
     for tool in await server.list_tools():
         assert tool.title, tool.name
         assert tool.annotations is not None and tool.annotations.read_only_hint is True, tool.name
+        assert tool.annotations.title == tool.title, tool.name
         assert tool.annotations.destructive_hint is False, tool.name
 
 
