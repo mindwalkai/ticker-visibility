@@ -4,6 +4,16 @@ Two lists, two PRs, both maintained by punkpeye on GitHub. Each is one added lin
 
 The repository path is mindwalkai/ticker-visibility.
 
+State 2026-12-08: both upstream repositories are forked under the company's GitHub organisation (`mindwalkai/awesome-mcp-servers`, `mindwalkai/awesome-remote-mcp-servers`) and each fork carries the branch `add-mindwalk-investor-facts` with the one-line change below, committed as MindWalk Holdings Corp. The pull requests are not opened yet. Opening them is done from the compare pages, signed in as the company account:
+
+- https://github.com/punkpeye/awesome-mcp-servers/compare/main...mindwalkai:awesome-mcp-servers:add-mindwalk-investor-facts
+- https://github.com/punkpeye/awesome-remote-mcp-servers/compare/main...mindwalkai:awesome-remote-mcp-servers:add-mindwalk-investor-facts
+
+Upstream rules read on 2026-12-08 that still need the user before the PRs can merge:
+
+1. awesome-mcp-servers requires a backlink to the server's own Glama listing at glama.ai/mcp/servers/mindwalkai/ticker-visibility. The README badge points there, but the listing does not exist yet (the badge renders "not listed"); the repository has to be added on glama.ai first ("Add Server" on https://glama.ai/mcp/servers, a signed-in action).
+2. awesome-remote-mcp-servers only merges when a page on the company's own website links to the Glama connector page https://glama.ai/mcp/connectors/com.mindwalkai/investor-facts (a GitHub README does not count); the connect page is the natural place, and the PR description must name that page. The account opening the PR must also have starred the upstream repository. The description is limited to 120 characters and must end with a period; the line below is 117.
+
 ## 1. awesome-mcp-servers (https://github.com/punkpeye/awesome-mcp-servers)
 
 Section: `### 💰 Finance & Fintech`. Legend: 🐍 Python, ☁️ cloud service, 🏠 local service, 🍎 🪟 🐧 platforms.
@@ -37,7 +47,7 @@ Lines to add (alphabetical by name, so between entries starting with "Mi" and "M
 ```markdown
 - [MindWalk Investor Facts](https://www.mindwalkai.com/connect-your-assistant) `https://agent.mindwalkai.com/mcp`
   [![MindWalk Investor Facts MCP connector](https://glama.ai/mcp/connectors/com.mindwalkai/investor-facts/badges/score.svg)](https://glama.ai/mcp/connectors/com.mindwalkai/investor-facts)
-  🔓 - Issuer-published facts and SEC filings of MindWalk Holdings Corp. (Nasdaq: HYFT): sources, five years of EDGAR filings explained, filed documents verbatim, search. No price data.
+  🔓 - MindWalk Holdings Corp. (Nasdaq: HYFT) facts and SEC filings from the issuer: sources, filings explained, verbatim text.
 ```
 
 If the Glama connector page under that name does not exist yet, drop the badge line; the list accepts entries without one.
