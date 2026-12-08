@@ -198,7 +198,6 @@ def _http_client():
 @pytest.mark.parametrize(
     ("path", "content_type"),
     [
-        ("/.well-known/agent-card.json", "application/json"),
         ("/.well-known/ard.json", "application/json"),
         ("/.well-known/ai-catalog.json", "application/json"),
         ("/facts.json", "application/json"),
@@ -208,6 +207,7 @@ def _http_client():
     ],
 )
 def test_server_serves_rendered_surfaces_over_http(profile, path, content_type):
+    """The agent card is covered in test_card_signing.py: the server adds a signature the renderer does not."""
     from ticker_visibility.render import render_all
 
     with _http_client() as client:

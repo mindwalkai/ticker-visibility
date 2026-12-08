@@ -41,7 +41,7 @@ from ticker_visibility.render.surfaces import (
     MCP_PATH,
     render_all,
 )
-from ticker_visibility.server import a2a, discovery, edgar_data, filing_text, fx, indexnow, xbrl_instance
+from ticker_visibility.server import a2a, card_signing, discovery, edgar_data, filing_text, fx, indexnow, xbrl_instance
 from ticker_visibility.server.filing_index import DEFAULT_LIMIT as INDEX_DEFAULT_LIMIT
 from ticker_visibility.server.filing_index import MAX_LIMIT as INDEX_MAX_LIMIT
 from ticker_visibility.server.filing_index import FilingIndexCache, render_filings_markdown
@@ -506,6 +506,14 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
             return {"error": RETRIEVAL_LIMIT_MESSAGE}
         return corpus.fetch(id)
 
+    root = base_url.rstrip("/")
+    signer = card_signing.CardSigner(card_signing.key_path(os.environ, store), f"{root}{card_signing.JWKS_PATH}")
+
+    def served() -> dict[str, str]:
+        """The surfaces as published: the agent card carries its signature (A2A section 8.4), the rest is as rendered."""
+        pages = surfaces()
+        return {**pages, AGENT_CARD_PATH: signer.sign(pages[AGENT_CARD_PATH])}
+
     for path, mime in (
         (FACTS_JSON_PATH, "application/json"),
         (FACTS_MD_PATH, "text/markdown"),
@@ -514,12 +522,12 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         (ARD_PATH, "application/json"),
         (AI_CATALOG_PATH, "application/json"),
     ):
-        _register_resource(server, profile, path, mime, surfaces)
+        _register_resource(server, profile, path, mime, served)
 
     for path, mime in HTTP_SURFACES.items():
-        _register_http_surface(server, path, mime, surfaces, counters)
-    _register_http_surface(server, AGENT_JSON_ALIAS, "application/json", lambda: {AGENT_JSON_ALIAS: surfaces()[AGENT_CARD_PATH]}, counters)
-    root = base_url.rstrip("/")
+        _register_http_surface(server, path, mime, served, counters)
+    _register_http_surface(server, AGENT_JSON_ALIAS, "application/json", lambda: {AGENT_JSON_ALIAS: served()[AGENT_CARD_PATH]}, counters)
+    _register_jwks(server, signer, counters)
     skills = a2a.Skills(
         describe=describe,
         describe_text=lambda: f"{profile.legal_name} ({profile.listing.exchange_display}: {profile.ticker}) {profile.one_liner} {profile.description}",
@@ -674,6 +682,15 @@ def _register_static_file(server: MCPServer, name: str, mime: str) -> None:
         return Response(body, media_type=mime, headers=PUBLIC_HEADERS)
 
 
+def _register_jwks(server: MCPServer, signer: card_signing.CardSigner, counters: RequestCounters) -> None:
+    """The public key the agent card's signature names in its ``jku`` header; an empty key set while signing is off."""
+
+    @server.custom_route(card_signing.JWKS_PATH, methods=["GET"], name="jwks", include_in_schema=False)
+    @track_page(counters, card_signing.JWKS_PATH)
+    async def _jwks(request: Request) -> Response:
+        return JSONResponse(signer.jwks(), headers=PUBLIC_HEADERS)
+
+
 def _register_http_extras(server: MCPServer, profile: CompanyProfile, base_url: str, counters: RequestCounters, skills: a2a.Skills) -> None:
     """Root pointer, health check, counters, and the A2A endpoint the agent card names."""
     root = base_url.rstrip("/")
@@ -693,6 +710,7 @@ def _register_http_extras(server: MCPServer, profile: CompanyProfile, base_url: 
             f"Dataset description (schema.org): {root}{discovery.DATASET_PATH}",
             f"Sitemap: {root}{SITEMAP_PATH}  Robots: {root}{ROBOTS_PATH}",
             f"A2A endpoint (JSON-RPC message/send): {root}{A2A_PATH}",
+            f"Agent card signing key (JWKS): {root}{card_signing.JWKS_PATH}",
             f"Investor relations: {profile.ir_url}",
         ]
         + ([f"Connect your assistant: {profile.connect_url}"] if profile.connect_url else [])
