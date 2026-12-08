@@ -16,14 +16,18 @@ from collections import deque
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
 
 import anthropic
 import httpx
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
+from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse, Response
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from ticker_visibility.audit.sources import fetch_edgar
 from ticker_visibility.model import CompanyProfile, load_profile
@@ -62,6 +66,12 @@ FILINGS_TTL_SECONDS = 600
 PRESS_TTL_SECONDS = 900
 FINANCIALS_TTL_SECONDS = 3600
 PRESS_MAX = 25
+RECENT_FILINGS_MAX = 40
+INDEX_TOOL_MAX = 100  # one tool call returns at most this many explained filings; the /filings pages show the whole window
+# Declared bounds on every list limit: the schema says them, out-of-range values are refused, nothing is clamped silently.
+RecentLimit = Annotated[int, Field(strict=True, ge=1, le=RECENT_FILINGS_MAX, description=f"How many filings, 1 to {RECENT_FILINGS_MAX}")]
+PressLimit = Annotated[int, Field(strict=True, ge=1, le=PRESS_MAX, description=f"How many releases, 1 to {PRESS_MAX}")]
+IndexLimit = Annotated[int, Field(strict=True, ge=1, le=INDEX_TOOL_MAX, description=f"How many filings, 1 to {INDEX_TOOL_MAX}")]
 HTTP_CACHE_SECONDS = 300
 A2A_PATH = "/a2a"
 HEALTH_PATH = "/healthz"
@@ -321,8 +331,8 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         description="Most recent SEC filings from EDGAR with form, date and document link.",
         annotations=read_only("Recent SEC filings"),
     )
-    def recent_filings(limit: int = 10) -> list[dict]:
-        return filings.get(max(1, min(limit, 40)))
+    def recent_filings(limit: RecentLimit = 10) -> list[dict]:
+        return filings.get(limit)
 
     @server.tool(
         title="Upcoming events",
@@ -345,8 +355,8 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         description="Headlines of recent press releases as furnished to the SEC on Form 6-K, with date and link to the exhibit.",
         annotations=read_only("Recent press releases"),
     )
-    def press_releases(limit: int = 10) -> list[dict]:
-        return press.get(max(1, min(limit, PRESS_MAX)))
+    def press_releases(limit: PressLimit = 10) -> list[dict]:
+        return press.get(limit)
 
     @server.tool(
         title="Reported financials",
@@ -374,7 +384,7 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         ),
         annotations=read_only("Filings explained"),
     )
-    def filing_index(limit: int = INDEX_DEFAULT_LIMIT, form: str | None = None) -> list[dict]:
+    def filing_index(limit: IndexLimit = INDEX_DEFAULT_LIMIT, form: str | None = None) -> list[dict]:
         return filing_text.with_text_urls(index.get(limit, form), base_url)
 
     @server.tool(
@@ -391,7 +401,8 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         slug = document[: -len(".md")] if document.endswith(".md") else document
         located = texts.locate(accession.strip(), slug.strip())
         if located is None:
-            return {"error": "no such document is served; check the accession number and document name against filing_index"}
+            # A ToolError sets isError on the result; a JSON body with an error key looked like success to clients that check the flag.
+            raise ToolError("no such document is served; check the accession number and document name against filing_index")
         filing, doc = located
         page = texts.get(accession.strip(), slug.strip())
         return {
@@ -490,7 +501,7 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
     )
     def search(query: str) -> dict:
         if not retrieval_limiter.allow():
-            return {"error": RETRIEVAL_LIMIT_MESSAGE, "results": []}
+            raise ToolError(RETRIEVAL_LIMIT_MESSAGE)
         return {"results": corpus.search(query)}
 
     @server.tool(
@@ -503,8 +514,11 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
     )
     def fetch(id: str) -> dict:  # noqa: A002 - retrieval clients send the field under this name
         if not retrieval_limiter.allow():
-            return {"error": RETRIEVAL_LIMIT_MESSAGE}
-        return corpus.fetch(id)
+            raise ToolError(RETRIEVAL_LIMIT_MESSAGE)
+        found = corpus.fetch(id)
+        if set(found) == {"error"}:
+            raise ToolError(found["error"])
+        return found
 
     root = base_url.rstrip("/")
     signer = card_signing.CardSigner(card_signing.key_path(os.environ, store), f"{root}{card_signing.JWKS_PATH}")
@@ -883,3 +897,33 @@ def _grounded_answer(question: str, facts_md: str, filings_json: str) -> str:
     if response.stop_reason == "refusal":
         return "I cannot answer that question."
     return "\n".join(b.text for b in response.content if b.type == "text").strip()
+
+
+class RejectServerStreams:
+    """ASGI wrapper that answers 405 to GET on the MCP path.
+
+    A stateless server never sends server-initiated messages, so the SSE stream the transport would
+    otherwise open on GET only holds a connection open with nothing on it; crawlers and proxies that
+    try GET first were left hanging. POST (JSON-RPC) and DELETE pass through untouched.
+    """
+
+    def __init__(self, app: ASGIApp, path: str) -> None:
+        self._app = app
+        self._path = path.rstrip("/")
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope.get("method") == "GET" and scope.get("path", "").rstrip("/") == self._path:
+            response = PlainTextResponse(
+                "Method Not Allowed: this server opens no server-initiated streams. POST a JSON-RPC request to this path.",
+                status_code=405,
+                headers={"Allow": "POST, DELETE", "Cache-Control": "no-store"},
+            )
+            await response(scope, receive, send)
+            return
+        await self._app(scope, receive, send)
+
+
+def http_app(server: MCPServer, host: str, stateless: bool = True) -> ASGIApp:
+    """The ASGI app to serve: the SDK's streamable HTTP app, with GET on the MCP path refused when stateless."""
+    app: ASGIApp = server.streamable_http_app(streamable_http_path=MCP_PATH, stateless_http=stateless, host=host)
+    return RejectServerStreams(app, MCP_PATH) if stateless else app

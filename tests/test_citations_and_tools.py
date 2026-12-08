@@ -99,6 +99,16 @@ def test_summarize_companyfacts_handles_missing_concepts():
     assert s["latest_annual"] is None and s["latest_interim"] is None and s["shares_outstanding"] is None
 
 
+def test_long_headline_is_cut_at_a_word_boundary():
+    """A title over the cap ends on a whole word; it is also the header above the verbatim text, where a half word looked like a defect."""
+    words = " ".join(f"word{i}" for i in range(60))
+    text = f"EX-99.1 2 x.htm EX-99.1 {words} AUSTIN, Texas--(BUSINESS WIRE)--MindWalk Holdings Corp. today announced."
+    head = extract_headline(text)
+    assert head.endswith("...") and len(head) <= 200
+    body = head[:-3]
+    assert words.startswith(body) and words[len(body)] == " "
+
+
 def test_extract_headline_from_exhibit_text():
     text = "EX-99.1 2 hyft-ex99_1.htm EX-99.1 EX-99.1 99.1 MindWalk Advances AI-Designed Ebola Vaccine Candidate Targeting Every Ebolavirus Species Known to Cause Human Disease AUSTIN, Texas--(BUSINESS WIRE)--MindWalk Holdings Corp. (\"MindWalk\") (NASDAQ: HYFT), a Bio-Native AI company, today announced"
     assert extract_headline(text) == "MindWalk Advances AI-Designed Ebola Vaccine Candidate Targeting Every Ebolavirus Species Known to Cause Human Disease"

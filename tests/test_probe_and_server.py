@@ -254,21 +254,19 @@ def test_serve_command_passes_host_port_and_base_url(monkeypatch):
 
     captured = {}
 
-    class _FakeServer:
-        def run(self, **kwargs):
-            captured.update(kwargs)
-
     monkeypatch.setattr(
-        "ticker_visibility.server.build_server", lambda profile, base_url, **kw: captured.setdefault("built", (str(profile), base_url)) and _FakeServer()
+        "ticker_visibility.server.build_server", lambda profile, base_url, **kw: captured.setdefault("built", (str(profile), base_url)) and object()
     )
+    monkeypatch.setattr("ticker_visibility.server.http_app", lambda server, host, stateless: captured.update(app_host=host, stateless=stateless) or "app")
+    monkeypatch.setattr("uvicorn.run", lambda app, **kwargs: captured.update(kwargs, app=app))
     monkeypatch.setenv("PORT", "9100")
     monkeypatch.setenv("TV_BASE_URL", "https://agent.example.com")
     result = CliRunner().invoke(cli.app, ["serve", "--profile", str(PROFILE), "--host", "0.0.0.0"])
     assert result.exit_code == 0, result.output
     assert captured["built"] == (str(PROFILE), "https://agent.example.com")
-    assert captured["host"] == "0.0.0.0"
+    assert captured["host"] == "0.0.0.0" and captured["app_host"] == "0.0.0.0"
     assert captured["port"] == 9100
-    assert captured["streamable_http_path"] == "/mcp"
+    assert captured["app"] == "app" and captured["stateless"] is True
 
 
 async def test_server_tools_carry_titles_and_read_only_hints(profile):
@@ -350,6 +348,74 @@ async def test_tool_names_match_the_registered_tools_in_order():
     ard = json.loads(render_all(profile, "https://agent.example.com")["/.well-known/ard.json"])
     mcp = next(r for r in ard["resources"] if r["type"] == "mcp_server")
     assert mcp["description"].endswith(", faq, search, fetch.")
+
+
+def _input_schema(tool) -> dict:
+    return getattr(tool, "input_schema", None) or tool.inputSchema
+
+
+async def test_list_limits_are_declared_in_the_schema_and_enforced():
+    """The limit bounds are in the schema and out-of-range values are refused, instead of being clamped silently to a cap that differed per tool."""
+    server = build_server(PROFILE, "http://127.0.0.1:8000", ask_enabled=False, gated=True)
+    tools = {t.name: t for t in await server.list_tools()}
+    limit = _input_schema(tools["press_releases"])["properties"]["limit"]
+    assert limit["minimum"] == 1 and limit["maximum"] == 25
+    assert _input_schema(tools["filing_index"])["properties"]["limit"]["maximum"] == 100
+    assert _input_schema(tools["recent_filings"])["properties"]["limit"]["maximum"] == 40
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    for name, bad in (("recent_filings", 0), ("press_releases", -1), ("filing_index", 10**6), ("press_releases", True), ("recent_filings", 1.5)):
+        with pytest.raises(ToolError, match="limit"):
+            await server.call_tool(name, {"limit": bad})
+
+
+async def test_not_found_and_rate_limit_are_reported_as_tool_errors():
+    """fetch and filing_text set isError when nothing is found, so a client that checks the flag does not read the failure as a document."""
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    server = build_server(PROFILE, "http://127.0.0.1:8000", ask_enabled=False, gated=True)
+    with pytest.raises(ToolError, match="no such document"):
+        await server.call_tool("fetch", {"id": "does-not-exist"})
+    with pytest.raises(ToolError, match="no such document"):
+        await server.call_tool("filing_text", {"accession": "0000000000-00-000000", "document": "nothing"})
+
+
+def _rpc_result(response) -> dict:
+    """The JSON-RPC result of a streamable HTTP response, whether it came back as JSON or as one SSE event."""
+    if response.headers["content-type"].startswith("application/json"):
+        return response.json()["result"]
+    data = [line[5:].strip() for line in response.text.splitlines() if line.startswith("data:")]
+    return json.loads(data[-1])["result"]
+
+
+def test_not_found_sets_is_error_on_the_wire():
+    """What the stress test saw: a bogus fetch id came back as a result with isError false. Now the flag is set."""
+    with _http_client() as client:
+        init = _rpc(client, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+        session = init.headers.get("mcp-session-id")
+        _rpc(client, "notifications/initialized", {}, session, rid=None)
+        missing = _rpc_result(_rpc(client, "tools/call", {"name": "fetch", "arguments": {"id": "does-not-exist"}}, session, rid=2))
+        assert missing["isError"] is True and "no such document" in missing["content"][0]["text"]
+        too_many = _rpc_result(_rpc(client, "tools/call", {"name": "press_releases", "arguments": {"limit": 500}}, session, rid=3))
+        assert too_many["isError"] is True
+        found = _rpc_result(_rpc(client, "tools/call", {"name": "fetch", "arguments": {"id": "facts"}}, session, rid=4))
+        assert not found.get("isError")
+
+
+def test_get_on_the_mcp_path_is_refused_when_stateless():
+    """A stateless server never pushes, so GET must not hold an empty event stream open; POST still reaches the transport."""
+    from starlette.testclient import TestClient
+
+    from ticker_visibility.server import http_app
+
+    server = build_server(PROFILE, "http://127.0.0.1:8000", ask_enabled=False, gated=True)
+    with TestClient(http_app(server, host="0.0.0.0", stateless=True)) as client:
+        refused = client.get("/mcp", headers={"Accept": "text/event-stream"})
+        assert refused.status_code == 405 and refused.headers["allow"] == "POST, DELETE"
+        assert client.get("/mcp/").status_code == 405
+        assert client.get("/healthz").status_code == 200
+        posted = client.post("/mcp", content=b"{}", headers={"Content-Type": "text/plain"})
+        assert posted.status_code in (400, 406)
 
 
 def test_server_serves_a_favicon_and_a_touch_icon():

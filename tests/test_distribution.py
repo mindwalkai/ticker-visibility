@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 from starlette.testclient import TestClient
 
 from ticker_visibility.model import load_profile
@@ -274,8 +275,9 @@ async def test_search_and_fetch_tools(served, profile):
     assert got["id"] == f"{ACC}/hyft-ex99_1" and "first batch of MIND-1416-197" in got["text"] and got["metadata"]["edgar_url"] == PR_URL
     facts = json.loads((await server.call_tool("fetch", {"id": "facts"})).content[0].text)
     assert "## Key facts" in facts["text"] and facts["url"] == f"{BASE}/facts.md"
-    assert "error" in json.loads((await server.call_tool("fetch", {"id": "nope"})).content[0].text)
-    assert "error" in json.loads((await server.call_tool("fetch", {"id": "../../etc/passwd"})).content[0].text)
+    for missing in ("nope", "../../etc/passwd"):
+        with pytest.raises(ToolError, match="no such document"):
+            await server.call_tool("fetch", {"id": missing})
     assert json.loads((await server.call_tool("search", {"query": "   "})).content[0].text)["results"] == []
     assert "search and fetch" in (server.instructions or "")
 

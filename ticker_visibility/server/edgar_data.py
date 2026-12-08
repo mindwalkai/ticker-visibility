@@ -196,8 +196,16 @@ def extract_headline(text: str, names: tuple[str, ...] = ()) -> str:
         cuts = [c.start() for c in (rx.search(t, MIN_HEADLINE) for rx in patterns) if c]
         head = t[: min(cuts)].strip() if cuts else t
     if len(head) > HEADLINE_MAX:
-        head = head[: HEADLINE_MAX - 3].rstrip() + "..."
+        head = _cut_at_word(head, HEADLINE_MAX - 3) + "..."
     return head
+
+
+def _cut_at_word(text: str, limit: int) -> str:
+    """The longest prefix of ``text`` within ``limit`` that ends on a whole word; the title is also the header of the verbatim text."""
+    cut = text[:limit]
+    if len(text) > limit and " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(" ,;:")
 
 
 def fetch_press_releases(cik: str, limit: int = 10, names: tuple[str, ...] = ()) -> list[dict[str, Any]]:

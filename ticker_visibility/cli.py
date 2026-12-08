@@ -183,7 +183,9 @@ def serve(
     ),
 ) -> None:
     """Run the investor-facts MCP server, with the discovery files and facts under the same host."""
-    from ticker_visibility.server import build_server
+    import uvicorn
+
+    from ticker_visibility.server import build_server, http_app
 
     # The per-request "mcp method=... client=... ua=..." lines are INFO; keep them on whatever the global level.
     logging.getLogger("ticker_visibility.server").setLevel(logging.INFO)
@@ -191,7 +193,8 @@ def serve(
     if transport == "stdio":
         server.run(transport="stdio")
     else:
-        server.run(transport="streamable-http", host=host, port=port, streamable_http_path="/mcp", stateless_http=stateless)
+        # Built here rather than through server.run so the GET guard wraps the transport (see http_app).
+        uvicorn.run(http_app(server, host=host, stateless=stateless), host=host, port=port)
 
 
 @app.command()

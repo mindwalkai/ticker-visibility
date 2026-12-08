@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 from starlette.testclient import TestClient
 
 from tests.test_distribution import ACC, BASE, FILING, PRESS_HTML, PROFILE, UA
@@ -91,9 +93,9 @@ async def test_search_and_fetch_share_a_rate_limit(monkeypatch, tmp_path):
     server = build_server(PROFILE, BASE, ask_enabled=False, gated=True)
     first = json.loads((await server.call_tool("search", {"query": "6-K"})).content[0].text)
     second = json.loads((await server.call_tool("fetch", {"id": "facts"})).content[0].text)
-    third = json.loads((await server.call_tool("search", {"query": "6-K"})).content[0].text)
     assert "error" not in first and "error" not in second
-    assert "rate limit" in third["error"] and third["results"] == []
+    with pytest.raises(ToolError, match="rate limit"):
+        await server.call_tool("search", {"query": "6-K"})
 
 
 # --- telemetry -----------------------------------------------------------------------------------

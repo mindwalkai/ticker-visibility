@@ -8,6 +8,7 @@ from pathlib import Path
 import httpx
 import pytest
 import respx
+from mcp.server.mcpserver.exceptions import ToolError
 from starlette.testclient import TestClient
 
 from ticker_visibility.model import load_profile
@@ -250,6 +251,6 @@ async def test_filing_text_tool_and_index_tool_carry_text(served):
     assert idx[0]["documents"][1]["text_url"].endswith("/hyft-ex99_1.md")
     got = json.loads((await server.call_tool("filing_text", {"accession": ACC, "document": "hyft-ex99_1.md"})).content[0].text)
     assert got["type"] == "EX-99.1" and got["source_url"] == PR_URL and "MIND-1416-197" in got["markdown"]
-    missing = json.loads((await server.call_tool("filing_text", {"accession": ACC, "document": "cover"})).content[0].text)
-    assert "error" in missing
+    with pytest.raises(ToolError, match="no such document is served"):
+        await server.call_tool("filing_text", {"accession": ACC, "document": "cover"})
     assert "filing_text" in (server.instructions or "")
