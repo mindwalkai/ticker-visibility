@@ -233,6 +233,22 @@ def test_classify_document(row, opening, total, form, kind):
     assert fi.classify_document(row, opening, total, form, NAMES)[0] == kind
 
 
+def test_contract_title_skips_the_redaction_legend():
+    """A redacted agreement is titled by its own heading, with the redaction noted, not by the Item 601 legend printed above it."""
+    legend = (
+        "EX-10.1 2 hyft-ex10_1.htm EX-10.1 Exhibit 10.1 CERTAIN IDENTIFIED INFORMATION HAS BEEN EXCLUDED FROM THIS EXHIBIT BECAUSE IT IS BOTH "
+        "(I) NOT MATERIAL AND (II) THE TYPE OF INFORMATION THAT THE REGISTRANT TREATS AS PRIVATE OR CONFIDENTIAL. SUCH OMITTED INFORMATION IS "
+        "INDICATED BY BRACKETS AND ASTERISKS ([***]). CERTAIN PERSONAL INFORMATION HAS ALSO BEEN REDACTED PURSUANT TO ITEM 601(a)(6) OF "
+        "REGULATION S-K. SENIOR UNSECURED REVOLVING CREDIT AGREEMENT dated as of 16 November 2026 between MINDWALK HOLDINGS CORP. as Borrower "
+        "and SANABIL CAYMAN LIMITED as Lender USD 30,000,000 Senior Unsecured Revolving Credit Facility TABLE OF CONTENTS"
+    )
+    kind, _, title = fi.classify_document({"type": "EX-10.1", "description": "EX-10.1", "filename": ""}, legend, 200000, "6-K", NAMES)
+    assert kind == "material_contract"
+    assert title.startswith("SENIOR UNSECURED REVOLVING CREDIT AGREEMENT dated as of 16 November 2026")
+    assert title.endswith("... (portions redacted under Regulation S-K Item 601)")
+    assert "EXCLUDED" not in title
+
+
 def test_release_title_is_the_headline_and_contract_title_is_the_description():
     _, _, title = fi.classify_document({"type": "EX-99.1", "description": "", "filename": ""}, EARNINGS, 9000, "6-K", NAMES)
     assert title.startswith("MindWalk Reports 21% Revenue Growth")

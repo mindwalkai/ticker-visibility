@@ -16,8 +16,14 @@ class Executive(BaseModel):
 
 
 class Product(BaseModel):
+    """A platform, product or pipeline program. Pipeline entries carry the filing each statement comes from."""
+
     name: str
     summary: str
+    stage: str | None = Field(default=None, description="Publicly filed stage, in the company's own words")
+    as_of: date | None = Field(default=None, description="Date of the filing the stage comes from")
+    source: str | None = Field(default=None, description="The filing, named as the citations are")
+    source_url: HttpUrl | None = None
 
 
 class Event(BaseModel):
@@ -190,6 +196,7 @@ class CompanyProfile(BaseModel):
     executives: list[Executive] = Field(default_factory=list)
     products: list[Product] = Field(default_factory=list)
     pipeline: list[Product] = Field(default_factory=list)
+    pipeline_note: str | None = Field(default=None, description="One sentence that frames every pipeline entry, printed above the list")
     events: list[Event] = Field(default_factory=list)
     faq: list[FaqItem] = Field(default_factory=list)
     contacts: list[Contact] = Field(default_factory=list)

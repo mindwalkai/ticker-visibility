@@ -143,6 +143,17 @@ async def test_server_tools_and_live_resources(profile):
     assert "facts://hyft/.well-known/agent-card.json" in resources
 
 
+async def test_financials_description_promises_the_usd_block_only_when_served():
+    """Behind the gate the usd block is not returned, so the description must not mention it; released, it does."""
+
+    async def description(gated: bool) -> str:
+        server = build_server(PROFILE, "http://127.0.0.1:8000", ask_enabled=False, gated=gated)
+        return next(t.description for t in await server.list_tools() if t.name == "financials")
+
+    assert "Bank of Canada" not in await description(True)
+    assert "usd block" in await description(False)
+
+
 async def test_ask_tool_exists_only_with_a_model_credential():
     """Without a credential the tool is not listed at all, so no client sees a tool that can only answer 'disabled'."""
     off = build_server(PROFILE, "http://127.0.0.1:8000", ask_enabled=False, gated=True)

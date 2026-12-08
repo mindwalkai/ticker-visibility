@@ -197,6 +197,9 @@ def _classify_primary(form: str, opening: str, total_chars: int) -> tuple[str, s
     return _PRIMARY_KINDS.get(f.split("/")[0], "primary_document"), FORM_PLAIN.get(f, f"Primary document of the {form}"), None
 
 
+# The confidential-treatment legend some filers print before a redacted agreement (Regulation S-K Item 601(b)(10)(iv) and 601(a)(6)).
+_LEGEND_SENTENCE = re.compile(r"^(?=[^.]*\bINFORMATION\b)(?=[^.]*\b(?:EXCLUDED|OMITTED|REDACTED)\b)[^.]*\.\s*", re.I)
+_LEGEND_MAX_SENTENCES = 5
 _EXHIBIT_HEADER = re.compile(r"^(?:EX-\d+(?:\.\d+)?\s+\d+\s+\S+\s+)?(?:EX-\d+(?:\.\d+)?\s+)*(?:Exhibit\s+)?(?:\d+\.\d+\s+)?", re.I)
 TITLE_CHARS = 120
 
@@ -207,9 +210,27 @@ def _contract_title(row: Mapping[str, str], opening: str) -> str | None:
     if description and description.upper() != row.get("type", "").upper():
         return description
     text = _EXHIBIT_HEADER.sub("", opening, count=1).strip()
+    text, redacted = _strip_redaction_legend(text)
     if len(text) > TITLE_CHARS:
         text = text[:TITLE_CHARS].rsplit(" ", 1)[0] + "..."
+    if redacted:
+        text = (text + " " if text else "") + "(portions redacted under Regulation S-K Item 601)"
     return text or None
+
+
+def _strip_redaction_legend(text: str) -> tuple[str, bool]:
+    """Drop the leading redaction legend so the title is the heading of the agreement itself, and say whether one was there.
+
+    Left in, the legend becomes the title of the exhibit in every index and search result and draws attention to the redaction rather than the contract.
+    """
+    redacted = False
+    for _ in range(_LEGEND_MAX_SENTENCES):
+        m = _LEGEND_SENTENCE.match(text)
+        if not m:
+            break
+        text = text[m.end() :].lstrip()
+        redacted = True
+    return text, redacted
 
 
 def classify_document(row: Mapping[str, str], opening: str, total_chars: int, form: str, names: tuple[str, ...] = ()) -> tuple[str, str, str | None]:

@@ -56,7 +56,55 @@ products:
   - name: Antibody discovery services
     summary: Wet-lab discovery, engineering and characterization services for pharmaceutical and biotech partners.
 
-pipeline: []
+pipeline_note: >-
+  All programs are preclinical. No program has entered clinical development, no clinical efficacy has been
+  demonstrated, and no candidate has been approved by any regulator. Stages repeat publicly filed milestones only.
+# One entry per program the company has described in a filing; stage and summary say only what that filing says.
+pipeline:
+  - name: MIND-1416-197 (autoimmune)
+    summary: >-
+      Potential first-in-class preclinical candidate for a chronic autoimmune disease. First batch manufactured,
+      quality-tested and characterized; the company anticipates in vivo efficacy studies in an animal model
+      beginning in the first quarter of 2027.
+    stage: Candidate manufactured and characterized
+    as_of: 2026-12-01
+    source: Form 6-K, press release of December 1, 2026
+    source_url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526483128/hyft-ex99_1.htm
+  - name: GLP-1 (therapeutics)
+    summary: >-
+      AI-designed GLP-1 receptor agonist peptides. In vitro receptor activation assays run by an independent
+      third party were reported in June 2025; the September 2025 update described a dual-pathway regimen pairing
+      a proprietary companion therapeutic with the agonists. Preclinical.
+    stage: In vitro receptor activation
+    as_of: 2025-09-22
+    source: Form 6-K, press releases of June 12, 2025 and September 22, 2025
+    source_url: https://www.sec.gov/Archives/edgar/data/1715925/000119312525210278/hyft-ex99_1.htm
+  - name: Dengue (vaccine)
+    summary: >-
+      Pan-serotype dengue vaccine program. Immunogens designed on a HYFT-predicted target elicited antibodies
+      that cross-reacted with antigens of all four dengue serotypes in immunized animals, reproduced across two
+      independent campaigns; neutralization and the functional profile of the antibodies are the next body of work.
+    stage: Target identified, immunogens tested in vivo
+    as_of: 2026-06-02
+    source: Form 6-K, press release of June 2, 2026
+    source_url: https://www.sec.gov/Archives/edgar/data/1715925/000171592526000003/hyft-ex99_1.htm
+  - name: Ebola (vaccine)
+    summary: >-
+      Vaccine candidate designed against structural patterns shared by every ebolavirus species known to cause
+      human disease. First immunogen set expressed and in laboratory characterization; immunization and sera
+      analysis to follow.
+    stage: Immunogens expressed, in laboratory characterization
+    as_of: 2026-11-24
+    source: Form 6-K, press release of November 24, 2026
+    source_url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526473581/hyft-ex99_1.htm
+  - name: Influenza (vaccine)
+    summary: >-
+      Universal influenza program. A functional constraint that persists across influenza A and B, including
+      H3N2 subclade K and zoonotic subtypes H5, H7 and H9, identified computationally with HYFT Technology.
+    stage: Target identified
+    as_of: 2026-01-12
+    source: Form 6-K, press release of January 9, 2026, furnished January 12, 2026
+    source_url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526009285/hyft-ex99_1.htm
 
 # Only company-confirmed events belong here. Vendor-estimated earnings dates are not published.
 events:
@@ -170,7 +218,7 @@ citations:
     url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526396193/press_release_sep_21_202.htm
     note: New CUSIP 602687105 and ISIN CA6026871054; CIK and file number 001-39530 from EDGAR
   description:
-    document: MindWalk Communications Bible v2.1, Section 38 (company boilerplate)
+    document: Company boilerplate, About MindWalk short form
     date: 2026-07-01
     url: https://www.mindwalkai.com/
     note: Verbatim short-form boilerplate, also on www.mindwalkai.com

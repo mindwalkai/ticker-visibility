@@ -352,8 +352,13 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         title="Reported financials",
         description=(
             "Latest annual and latest interim figures (revenue, profit or loss, cash, total assets, equity) and shares outstanding, as reported "
-            "to the SEC in XBRL, with form, filing date and link. When the company reports in a currency other than the one its shares trade in, "
-            "a usd block restates each figure at Bank of Canada rates and names the rate and date used."
+            "to the SEC in XBRL, with form, filing date and link."
+            + (
+                ""
+                if gate  # the usd block is off behind the gate; a description must not promise what the tool does not return
+                else " When the company reports in a currency other than the one its shares trade in, a usd block restates each figure "
+                "at Bank of Canada rates and names the rate and date used."
+            )
         ),
         annotations=read_only("Reported financials"),
     )

@@ -51,9 +51,7 @@ def test_facts_json_carries_identity_and_listing(surfaces, profile):
 
 
 def test_upcoming_events_respect_today(profile):
-    dated = profile.model_copy(
-        update={"events": [Event(date=date(2026, 12, 14), title="Results", kind="earnings", confirmed=True)]}
-    )
+    dated = profile.model_copy(update={"events": [Event(date=date(2026, 12, 14), title="Results", kind="earnings", confirmed=True)]})
     before = render_all(dated, BASE, today=date(2026, 12, 1))
     after = render_all(dated, BASE, today=date(2027, 1, 1))
     assert json.loads(before["/facts.json"])["upcoming_events"]
@@ -89,6 +87,28 @@ def test_jsonld_is_schema_org_corporation_with_ticker(surfaces):
 
 def test_boilerplate_names_exchange_and_ticker(surfaces):
     assert "(Nasdaq: HYFT)" in surfaces["/boilerplate.txt"]
+
+
+def test_pipeline_entries_are_filed_and_framed_as_preclinical(surfaces, profile):
+    """Every program names the filing its stage comes from; the note above the list says no program is clinical."""
+    assert profile.pipeline, "the profile lists the filed programs"
+    for p in profile.pipeline:
+        assert p.stage and p.as_of and p.source
+        assert str(p.source_url).startswith("https://www.sec.gov/Archives/edgar/data/")
+    facts = json.loads(surfaces["/facts.json"])
+    assert facts["pipeline_note"].startswith("All programs are preclinical.")
+    assert facts["pipeline"][0]["source_url"] == str(profile.pipeline[0].source_url)
+    assert "null" not in json.dumps(facts["products"])
+    md = surfaces["/facts.md"]
+    assert "## Pipeline" in md and "All programs are preclinical." in md
+    first = profile.pipeline[0]
+    assert f"Source: {first.source} ({first.source_url}), as of {first.as_of.isoformat()}." in md
+
+
+def test_no_internal_document_is_named_as_a_source(surfaces):
+    """Sources are filings or the public site; the name of an internal governance document never reaches a served surface."""
+    for path, body in surfaces.items():
+        assert "Communications Bible" not in body, path
 
 
 def test_no_em_dashes_anywhere(surfaces):
@@ -136,7 +156,13 @@ def test_discovery_files_are_self_contained_on_the_agent_host(profile):
     catalog = json.loads(split["/.well-known/ai-catalog.json"])
     assert card["url"] == f"{AGENT}/a2a"
     assert card["documentationUrl"] == f"{AGENT}/facts.md"
-    assert {r["url"] for r in ard["resources"]} == {f"{AGENT}/facts.json", f"{AGENT}/facts.md", f"{AGENT}/mcp", f"{AGENT}/.well-known/agent-card.json", f"{AGENT}/filings.md"}
+    assert {r["url"] for r in ard["resources"]} == {
+        f"{AGENT}/facts.json",
+        f"{AGENT}/facts.md",
+        f"{AGENT}/mcp",
+        f"{AGENT}/.well-known/agent-card.json",
+        f"{AGENT}/filings.md",
+    }
     assert catalog["servers"][0]["url"] == f"{AGENT}/mcp"
     assert catalog["documents"][0]["url"] == f"{AGENT}/facts.json"
 

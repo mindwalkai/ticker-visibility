@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from datetime import date
 
-from ticker_visibility.model import CapitalStructure, CompanyProfile, DataCorrection, RegistrationStatement
+from ticker_visibility.model import CapitalStructure, CompanyProfile, DataCorrection, Product, RegistrationStatement
 
 ARD_VERSION = "0.9"
 A2A_PROTOCOL_VERSION = "1.0"
@@ -126,8 +126,9 @@ def render_facts_json(profile: CompanyProfile, base_url: str, today: date | None
         "options_listed": profile.listing.options_listed,
         **_profile_extras(profile),
         "executives": [e.model_dump() for e in profile.executives],
-        "products": [p.model_dump() for p in profile.products],
-        "pipeline": [p.model_dump() for p in profile.pipeline],
+        "products": [p.model_dump(mode="json", exclude_none=True) for p in profile.products],
+        "pipeline_note": profile.pipeline_note,
+        "pipeline": [p.model_dump(mode="json", exclude_none=True) for p in profile.pipeline],
         "upcoming_events": [{**e.model_dump(mode="json")} for e in profile.upcoming_events(today)],
         "faq": [f.model_dump() for f in profile.faq],
         "history": [h.model_dump(mode="json") for h in profile.history],
@@ -141,6 +142,18 @@ def render_facts_json(profile: CompanyProfile, base_url: str, today: date | None
         },
     }
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def _pipeline_line(p: Product) -> str:
+    """One pipeline bullet: summary, filed stage, and the filing it comes from with its date."""
+    line = f"- **{p.name}**: {p.summary}"
+    if p.stage:
+        line += f" Stage: {p.stage}."
+    if p.source:
+        where = f" ({p.source_url})" if p.source_url else ""
+        when = f", as of {p.as_of.isoformat()}" if p.as_of else ""
+        line += f" Source: {p.source}{where}{when}."
+    return line
 
 
 def render_facts_markdown(profile: CompanyProfile, base_url: str, today: date | None = None, agents: bool = True, agent_base_url: str | None = None) -> str:
@@ -186,7 +199,9 @@ def render_facts_markdown(profile: CompanyProfile, base_url: str, today: date | 
     lines += [f"- **{p.name}**: {p.summary}" for p in profile.products]
     if profile.pipeline:
         lines += ["", "## Pipeline", ""]
-        lines += [f"- **{p.name}**: {p.summary}" for p in profile.pipeline]
+        if profile.pipeline_note:
+            lines += [profile.pipeline_note, ""]
+        lines += [_pipeline_line(p) for p in profile.pipeline]
     events = profile.upcoming_events(today)
     if events:
         lines += ["", "## Upcoming events", ""]
