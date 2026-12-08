@@ -128,7 +128,6 @@ async def test_server_tools_and_live_resources(profile):
         "recent_filings",
         "upcoming_events",
         "faq",
-        "ask",
         "history",
         "press_releases",
         "financials",
@@ -142,10 +141,18 @@ async def test_server_tools_and_live_resources(profile):
     }
     resources = {str(r.uri) for r in await server.list_resources()}
     assert "facts://hyft/.well-known/agent-card.json" in resources
-    result = await server.call_tool("ask", {"question": "ticker?"})
-    assert "disabled" in result.content[0].text
-    too_long = await server.call_tool("ask", {"question": "x" * 2000})
-    assert "disabled" in too_long.content[0].text or "too long" in too_long.content[0].text
+
+
+async def test_ask_tool_exists_only_with_a_model_credential():
+    """Without a credential the tool is not listed at all, so no client sees a tool that can only answer 'disabled'."""
+    off = build_server(PROFILE, "http://127.0.0.1:8000", ask_enabled=False, gated=True)
+    assert "ask" not in {t.name for t in await off.list_tools()}
+    assert "ask answers" not in (off.instructions or "")
+    on = build_server(PROFILE, "http://127.0.0.1:8000", ask_enabled=True, gated=True)
+    assert "ask" in {t.name for t in await on.list_tools()}
+    assert "ask answers only from the published facts" in (on.instructions or "")
+    too_long = await on.call_tool("ask", {"question": "x" * 2000})
+    assert "too long" in too_long.content[0].text
 
 
 def test_streamable_http_run_accepts_host_port_and_path():
@@ -217,7 +224,13 @@ def test_server_a2a_endpoint_answers_message_send_and_rejects_missing_params():
     with _http_client() as client:
         response = client.post("/a2a", json={"jsonrpc": "2.0", "id": 1, "method": "message/send"})
         answered = client.post(
-            "/a2a", json={"jsonrpc": "2.0", "id": 2, "method": "message/send", "params": {"message": {"role": "user", "parts": [{"kind": "text", "text": "Describe HYFT"}]}}}
+            "/a2a",
+            json={
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "message/send",
+                "params": {"message": {"role": "user", "parts": [{"kind": "text", "text": "Describe HYFT"}]}},
+            },
         )
     assert response.status_code == 200 and response.json()["error"]["code"] == -32602
     assert answered.status_code == 200 and answered.json()["result"]["kind"] == "message" and "HYFT" in answered.json()["result"]["parts"][0]["text"]
@@ -234,7 +247,9 @@ def test_serve_command_passes_host_port_and_base_url(monkeypatch):
         def run(self, **kwargs):
             captured.update(kwargs)
 
-    monkeypatch.setattr("ticker_visibility.server.build_server", lambda profile, base_url, **kw: captured.setdefault("built", (str(profile), base_url)) and _FakeServer())
+    monkeypatch.setattr(
+        "ticker_visibility.server.build_server", lambda profile, base_url, **kw: captured.setdefault("built", (str(profile), base_url)) and _FakeServer()
+    )
     monkeypatch.setenv("PORT", "9100")
     monkeypatch.setenv("TV_BASE_URL", "https://agent.example.com")
     result = CliRunner().invoke(cli.app, ["serve", "--profile", str(PROFILE), "--host", "0.0.0.0"])

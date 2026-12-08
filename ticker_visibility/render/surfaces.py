@@ -50,14 +50,26 @@ def _profile_extras(profile: CompanyProfile) -> dict:
     return out
 
 
-def tool_names(profile: CompanyProfile) -> list[str]:
-    """The MCP tools the server exposes for this profile, in the order the server registers them."""
+def tool_names(profile: CompanyProfile, ask: bool = False) -> list[str]:
+    """The MCP tools the server exposes for this profile, in the order the server registers them; ``ask`` only when the host has a model credential."""
     gated = (
         ["capital_structure", "registration_statements", "data_corrections"]
         if (profile.capital_structure or profile.registrations or profile.data_corrections)
         else []
     )
-    return ["describe", "recent_filings", "filing_index", "filing_text", "press_releases", "financials", *gated, "history", "upcoming_events", "faq", "ask"]
+    return [
+        "describe",
+        "recent_filings",
+        "filing_index",
+        "filing_text",
+        "press_releases",
+        "financials",
+        *gated,
+        "history",
+        "upcoming_events",
+        "faq",
+        *(["ask"] if ask else []),
+    ]
 
 
 def _capital_skill(profile: CompanyProfile) -> list[dict]:
@@ -423,7 +435,7 @@ def render_agent_card(profile: CompanyProfile, base_url: str) -> str:
     return json.dumps(card, indent=2, ensure_ascii=False) + "\n"
 
 
-def _resources(profile: CompanyProfile, base_url: str) -> list[dict]:
+def _resources(profile: CompanyProfile, base_url: str, ask: bool = False) -> list[dict]:
     return [
         {
             "id": f"{profile.ticker.lower()}-facts-json",
@@ -454,7 +466,7 @@ def _resources(profile: CompanyProfile, base_url: str) -> list[dict]:
             "id": f"{profile.ticker.lower()}-mcp",
             "type": "mcp_server",
             "name": f"{profile.short_name} Investor Facts MCP",
-            "description": "Tools: " + ", ".join(tool_names(profile)) + ".",
+            "description": "Tools: " + ", ".join(tool_names(profile, ask)) + ".",
             "url": _url(base_url, MCP_PATH),
             "transport": "streamable-http",
             "authentication": {"type": "none"},
@@ -469,7 +481,7 @@ def _resources(profile: CompanyProfile, base_url: str) -> list[dict]:
     ]
 
 
-def render_ard(profile: CompanyProfile, base_url: str) -> str:
+def render_ard(profile: CompanyProfile, base_url: str, ask: bool = False) -> str:
     """Agentic Resource Discovery manifest at /.well-known/ard.json."""
     data = {
         "ard": ARD_VERSION,
@@ -478,7 +490,7 @@ def render_ard(profile: CompanyProfile, base_url: str) -> str:
             "url": str(profile.website),
             "identifiers": {"ticker": f"{profile.listing.exchange}:{profile.ticker}", "cik": profile.listing.cik},
         },
-        "resources": _resources(profile, base_url),
+        "resources": _resources(profile, base_url, ask),
         "keywords": profile.keywords + [profile.ticker, profile.legal_name],
     }
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
@@ -504,7 +516,9 @@ def render_ai_catalog(profile: CompanyProfile, base_url: str) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
-def render_all(profile: CompanyProfile, base_url: str, today: date | None = None, agents: bool = True, agent_base_url: str | None = None) -> dict[str, str]:
+def render_all(
+    profile: CompanyProfile, base_url: str, today: date | None = None, agents: bool = True, agent_base_url: str | None = None, ask: bool = False
+) -> dict[str, str]:
     """Every surface, keyed by site-relative path.
 
     ``agents=False`` leaves out the MCP and A2A discovery files and every link to them, for a host
@@ -514,6 +528,8 @@ def render_all(profile: CompanyProfile, base_url: str, today: date | None = None
     host from the static set (a corporate CMS cannot serve ``/.well-known/`` or run a server). The
     static files then link across to it, and the discovery files are rendered entirely against it,
     since the agent host serves its own copy of every surface.
+
+    ``ask=True`` lists the ask tool in the ARD resources; the server passes it only when it registered the tool.
     """
     agent_base = agent_base_url or base_url
     surfaces = {
@@ -526,7 +542,7 @@ def render_all(profile: CompanyProfile, base_url: str, today: date | None = None
     if agents:
         surfaces |= {
             AGENT_CARD_PATH: render_agent_card(profile, agent_base),
-            ARD_PATH: render_ard(profile, agent_base),
+            ARD_PATH: render_ard(profile, agent_base, ask),
             AI_CATALOG_PATH: render_ai_catalog(profile, agent_base),
         }
     return surfaces

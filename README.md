@@ -20,7 +20,7 @@ A listed company's facts, served by the company itself, in the formats that assi
 
 ### Tools over MCP
 
-`describe`, `recent_filings`, `filing_index` (optional form filter), `filing_text`, `financials` (as reported, from each filing's XBRL), `press_releases`, `history`, `upcoming_events`, `faq`, `search`, `fetch`, and `ask` (answers only from the published facts; disabled unless the host sets a model key). Every tool is annotated read-only and idempotent. `search` and `fetch` are named for retrieval clients such as ChatGPT deep research.
+`describe`, `recent_filings`, `filing_index` (optional form filter), `filing_text`, `financials` (as reported, from each filing's XBRL), `press_releases`, `history`, `upcoming_events`, `faq`, `search`, `fetch`, and, only when the host sets a model key, `ask` (answers only from the published facts; without a key the tool is not registered at all). Every tool is annotated read-only and idempotent. `search` and `fetch` are named for retrieval clients such as ChatGPT deep research.
 
 ### Try it
 
@@ -97,7 +97,7 @@ Nothing is required to run `serve`, `audit` or `render`. Names only; values live
 | `TV_CACHE_DIR` | `serve` | Where the filing crawl, converted texts and counters persist; unset falls back to the user cache directory |
 | `INDEXNOW_KEY` | `serve` | When set, new pages are submitted to IndexNow; the key is public by design (served at `/<key>.txt`) |
 | `PRE_Q2_GATE` | `serve` | Default on; set to 0 to release the fields gated until the next quarterly release |
-| `ANTHROPIC_API_KEY` | `probe`, `serve` (`ask`) | Optional. `ask` answers with a disabled message when absent |
+| `ANTHROPIC_API_KEY` | `probe`, `serve` (`ask`) | Optional. Without it `serve` does not register the `ask` tool |
 | `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` | `audit` | Optional broker asset flags |
 
 ## Tests

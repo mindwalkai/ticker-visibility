@@ -298,11 +298,11 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         log.warning("SEC_USER_AGENT is not set; set it to a contact string before publishing this server")
 
     def surfaces() -> dict[str, str]:
-        return render_all(profile, base_url, today=date.today())
+        return render_all(profile, base_url, today=date.today(), ask=ask_on)
 
     server = MCPServer(
         name=f"{profile.short_name} Investor Facts",
-        instructions=_instructions(profile, gate),
+        instructions=_instructions(profile, gate, ask_on),
         version="0.1.0",
         website_url=str(profile.ir_url),
         middleware=[make_request_logger(counters)],
@@ -443,23 +443,24 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
     def faq() -> list[dict]:
         return [f.model_dump() for f in profile.faq]
 
-    @server.tool(
-        title="Ask a question",
-        description="Answer a free-text question using only the published facts, FAQ and recent filings list. Says when it does not know.",
-        annotations=read_only("Ask a question"),
-    )
-    def ask(question: str) -> dict:
-        if not ask_on:
-            return {"answer": None, "error": "ask is disabled: no Anthropic credential configured on the server"}
-        if len(question) > ASK_MAX_QUESTION_CHARS:
-            return {"answer": None, "error": f"question too long; limit is {ASK_MAX_QUESTION_CHARS} characters"}
-        if not limiter.allow():
-            return {"answer": None, "error": "rate limited; try again in a minute"}
-        answer = _grounded_answer(question, surfaces()[FACTS_MD_PATH], json.dumps(filings.get(10)))
-        return {
-            "answer": answer,
-            "sources": [f"{base_url}{FACTS_MD_PATH}", f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={profile.listing.cik}"],
-        }
+    if ask_on:
+        # Registered only when the host holds a model credential: a listed tool that can only answer
+        # "disabled" misdescribes itself, and connector directories check that descriptions match behaviour.
+        @server.tool(
+            title="Ask a question",
+            description="Answer a free-text question using only the published facts, FAQ and recent filings list. Says when it does not know.",
+            annotations=read_only("Ask a question"),
+        )
+        def ask(question: str) -> dict:
+            if len(question) > ASK_MAX_QUESTION_CHARS:
+                return {"answer": None, "error": f"question too long; limit is {ASK_MAX_QUESTION_CHARS} characters"}
+            if not limiter.allow():
+                return {"answer": None, "error": "rate limited; try again in a minute"}
+            answer = _grounded_answer(question, surfaces()[FACTS_MD_PATH], json.dumps(filings.get(10)))
+            return {
+                "answer": answer,
+                "sources": [f"{base_url}{FACTS_MD_PATH}", f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={profile.listing.cik}"],
+            }
 
     retrieval_limiter = _RateLimiter(RETRIEVAL_RATE_LIMIT_PER_MINUTE)
     corpus = Corpus(
@@ -546,7 +547,7 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
     return server
 
 
-def _instructions(profile: CompanyProfile, gate: bool) -> str:
+def _instructions(profile: CompanyProfile, gate: bool, ask: bool = False) -> str:
     head = f"Public facts about {profile.legal_name} ({profile.listing.exchange_display}: {profile.ticker}). Everything here is already public. Use describe first. "
     gated = (
         ""
@@ -561,7 +562,7 @@ def _instructions(profile: CompanyProfile, gate: bool) -> str:
         head
         + gated
         + f"filing_index explains what each exhibit in a filing is, {FILINGS_HISTORY_YEARS} years back; filing_text returns a document's full text "
-        f"as filed; search and fetch find and return any of it by keyword; {fin}. ask answers only from the published facts and filings."
+        f"as filed; search and fetch find and return any of it by keyword; {fin}." + (" ask answers only from the published facts and filings." if ask else "")
     )
 
 
