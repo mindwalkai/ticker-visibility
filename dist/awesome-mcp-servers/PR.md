@@ -4,7 +4,7 @@ Two lists, two PRs, both maintained by punkpeye on GitHub. Each is one added lin
 
 The repository path is mindwalkai/ticker-visibility.
 
-State 2026-12-08: both upstream repositories are forked under the company's GitHub organisation (`mindwalkai/awesome-mcp-servers`, `mindwalkai/awesome-remote-mcp-servers`) and each fork carries the branch `add-mindwalk-investor-facts` with the one-line change below, committed as MindWalk Holdings Corp. The pull requests are not opened yet. Opening them is done from the compare pages, signed in as the company account:
+State 2026-12-08: both upstream repositories are forked under the company's GitHub organisation (`mindwalkai/awesome-mcp-servers`, `mindwalkai/awesome-remote-mcp-servers`) and each fork carries the branch `add-mindwalk-investor-facts` with the one-line change below, committed as MindWalk Holdings Corp. The first pull request was opened on 2026-12-08: https://github.com/punkpeye/awesome-mcp-servers/pull/22240 (one line, placement verified against the upstream README of that day). The second is not opened yet. Opening them is done from the compare pages, signed in as the company account:
 
 - https://github.com/punkpeye/awesome-mcp-servers/compare/main...mindwalkai:awesome-mcp-servers:add-mindwalk-investor-facts
 - https://github.com/punkpeye/awesome-remote-mcp-servers/compare/main...mindwalkai:awesome-remote-mcp-servers:add-mindwalk-investor-facts
