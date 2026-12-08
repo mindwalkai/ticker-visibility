@@ -35,6 +35,9 @@ uvx --from mindwalk-investor-facts python -c "import mindwalk_investor_facts as 
 
 and check https://pypi.org/project/mindwalk-investor-facts/ (or `openbb-mindwalk`) shows the new version, the licence and the project links.
 
-## Pending
+## Releases
 
-0.1.1 of both packages is built and checked locally (metadata only: source, repository, issue tracker and changelog links; Python version classifiers on openbb-mindwalk). Upload on the user's go with project-scoped tokens.
+| Version | Date | Notes |
+|---|---|---|
+| 0.1.0 | 2026-12-07 | First release of both packages, account-wide tokens (deleted 2026-12-08). |
+| 0.1.1 | 2026-12-08 | Metadata only: source, repository, issue tracker and changelog links; Python version classifiers on openbb-mindwalk. Uploaded with one project-scoped token per package through `pypi-upload.ps1`; both verified from a clean environment with `uvx --no-cache`. |
