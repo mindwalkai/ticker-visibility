@@ -323,3 +323,31 @@ def test_server_exposes_request_counters():
     assert body["by_tool"] == {"faq": 1, "describe": 1}
     assert body["by_user_agent"]["pytest-agent/9.9"] >= 4
     assert "arguments" not in json.dumps(body)
+
+
+async def test_tool_names_match_the_registered_tools_in_order():
+    """The ARD "Tools:" line is rendered from tool_names, so it must name exactly what the server registers, in the same order, search and fetch included."""
+    from ticker_visibility.render import render_all
+    from ticker_visibility.render.surfaces import tool_names
+    from ticker_visibility.server.mcp_server import gated_profile
+
+    profile = load_profile(PROFILE)
+    for gated, ask in ((True, False), (False, False), (False, True)):
+        server = build_server(PROFILE, "http://127.0.0.1:8000", ask_enabled=ask, gated=gated)
+        listed = [t.name for t in await server.list_tools()]
+        assert listed == tool_names(gated_profile(profile) if gated else profile, ask=ask), (gated, ask)
+    ard = json.loads(render_all(profile, "https://agent.example.com")["/.well-known/ard.json"])
+    mcp = next(r for r in ard["resources"] if r["type"] == "mcp_server")
+    assert mcp["description"].endswith(", faq, search, fetch.")
+
+
+def test_server_serves_a_favicon_and_a_touch_icon():
+    """Browsers and connector directories fetch /favicon.ico from the server origin; a 404 there shows as a blank icon in listings."""
+    with _http_client() as client:
+        ico = client.get("/favicon.ico")
+        png = client.get("/apple-touch-icon.png")
+    assert ico.status_code == 200 and ico.headers["content-type"] == "image/x-icon"
+    assert ico.content[:4] == b"\x00\x00\x01\x00"
+    assert png.status_code == 200 and png.headers["content-type"] == "image/png"
+    assert png.content[:8] == b"\x89PNG\r\n\x1a\n"
+    assert "max-age" in ico.headers["cache-control"] and "max-age" in png.headers["cache-control"]

@@ -60,15 +60,17 @@ def tool_names(profile: CompanyProfile, ask: bool = False) -> list[str]:
     return [
         "describe",
         "recent_filings",
-        "filing_index",
-        "filing_text",
+        "upcoming_events",
+        "history",
         "press_releases",
         "financials",
+        "filing_index",
+        "filing_text",
         *gated,
-        "history",
-        "upcoming_events",
         "faq",
         *(["ask"] if ask else []),
+        "search",
+        "fetch",
     ]
 
 

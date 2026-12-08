@@ -162,6 +162,14 @@ def test_dataset_page_cannot_close_its_own_script_tag():
     assert head.count("</script>") == 1 and r"<\/script>" in head
 
 
+def test_dataset_page_names_the_favicon():
+    profile = load_profile(PROFILE)
+    graph = discovery.render_dataset_jsonld(profile, BASE, "2021-01-01", "2026-01-01", 1)
+    head = discovery.render_dataset_html(profile, BASE, graph).split("</head>")[0]
+    assert f'<link rel="icon" href="{BASE}/favicon.ico">' in head
+    assert f'<link rel="apple-touch-icon" href="{BASE}/apple-touch-icon.png">' in head
+
+
 # --- ownership files -----------------------------------------------------------------------------
 
 

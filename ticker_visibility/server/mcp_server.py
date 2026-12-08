@@ -653,6 +653,22 @@ def _register_http_surface(server: MCPServer, path: str, mime: str, surfaces, co
         return Response(surfaces()[path], media_type=mime, headers=PUBLIC_HEADERS)
 
 
+STATIC_DIR = Path(__file__).with_name("static")
+STATIC_FILES = (("favicon.ico", "image/x-icon"), ("apple-touch-icon.png", "image/png"))
+
+
+def _register_static_file(server: MCPServer, name: str, mime: str) -> None:
+    """A small binary file shipped inside the package, read once at start and served with the public cache headers.
+
+    Browsers and connector directories fetch /favicon.ico from the server origin; a 404 there shows as a blank icon.
+    """
+    body = (STATIC_DIR / name).read_bytes()
+
+    @server.custom_route(f"/{name}", methods=["GET"], name=name, include_in_schema=False)
+    async def _static(request: Request) -> Response:
+        return Response(body, media_type=mime, headers=PUBLIC_HEADERS)
+
+
 def _register_http_extras(server: MCPServer, profile: CompanyProfile, base_url: str, counters: RequestCounters, skills: a2a.Skills) -> None:
     """Root pointer, health check, counters, and the A2A endpoint the agent card names."""
     root = base_url.rstrip("/")
@@ -685,6 +701,9 @@ def _register_http_extras(server: MCPServer, profile: CompanyProfile, base_url: 
     @server.custom_route(HEALTH_PATH, methods=["GET"], include_in_schema=False)
     async def _health(request: Request) -> Response:
         return JSONResponse({"status": "ok", "ticker": profile.ticker}, headers={"Cache-Control": "no-store"})
+
+    for name, mime in STATIC_FILES:
+        _register_static_file(server, name, mime)
 
     @server.custom_route(METRICS_PATH, methods=["GET"], name="metrics", include_in_schema=False)
     async def _metrics(request: Request) -> Response:

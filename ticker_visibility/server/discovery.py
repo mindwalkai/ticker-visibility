@@ -294,6 +294,8 @@ def render_dataset_html(profile: CompanyProfile, base_url: str, graph: dict[str,
         f"<title>{title}</title>\n"
         f'<meta name="description" content="{description}">\n'
         f'<link rel="canonical" href="{root}{DATASET_PATH}">\n'
+        f'<link rel="icon" href="{root}/favicon.ico">\n'
+        f'<link rel="apple-touch-icon" href="{root}/apple-touch-icon.png">\n'
         f'<script type="application/ld+json">{json.dumps(graph).replace("</", "<\\/")}</script>\n'
         "</head>\n<body>\n<main>\n"
         f"<h1>{title}</h1>\n"
