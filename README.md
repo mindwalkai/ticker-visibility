@@ -57,6 +57,8 @@ To add the server to an assistant without writing code: https://www.mindwalkai.c
 | Dataset of the filed documents | Hugging Face `mindwalkai/hyft-sec-filings` | `dist/huggingface-dataset/` (builder and card; data rebuilt from the host) |
 | Claude Desktop extension | `mindwalk-investor-facts.mcpb` | `dist/mcpb/` |
 | Awesome lists | awesome-mcp-servers, awesome-remote-mcp-servers | `dist/awesome-mcp-servers/PR.md` |
+| Agent skill (Agent Skills standard, drop into `~/.agents/skills/`) | this repository | `skills/hyft-investor-facts/SKILL.md` |
+| Skill proposed to anthropics/financial-services | pull request, pending | `dist/financial-services/` |
 
 ## How it works
 
