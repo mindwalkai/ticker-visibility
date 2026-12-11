@@ -22,6 +22,10 @@ A listed company's facts, served by the company itself, in the formats that assi
 
 `describe`, `recent_filings`, `filing_index` (optional form filter), `filing_text`, `financials` (as reported, from each filing's XBRL), `press_releases`, `history`, `upcoming_events`, `faq`, `search`, `fetch`, and, only when the host sets a model key, `ask` (answers only from the published facts; without a key the tool is not registered at all). Every tool is annotated read-only and idempotent. `search` and `fetch` are named for retrieval clients such as ChatGPT deep research.
 
+### Keeps itself current
+
+The server follows the issuer's EDGAR feed on its own. Every ten minutes it checks for a new accession; when one appears it clears the filings, press, financials, filing index and events caches, reads them again, and pings IndexNow. Results-call dates come from the filed 6-K announcements themselves (a reschedule wins over the original), so `upcoming_events` and the facts pages carry the date the company filed, with the EDGAR link as the source. All EDGAR reads go through one process-wide pacer so the host stays under the SEC rate limit. `/healthz` reports the newest filing seen, the last check and the last new filing.
+
 ### Try it
 
 ```bash
