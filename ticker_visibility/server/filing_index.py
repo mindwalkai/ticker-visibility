@@ -23,11 +23,12 @@ from typing import Any
 import httpx
 
 from ticker_visibility.render.surfaces import FILINGS_HISTORY_YEARS
-from ticker_visibility.server.edgar_data import _user_agent, extract_headline, filing_url
+from ticker_visibility.server.edgar_data import extract_headline, filing_url, paced_client
 
 log = logging.getLogger(__name__)
 
 INDEX_TTL_SECONDS = 1800
+FEED_RETRY_SECONDS = 60  # after a failed feed refresh the previous list is served and the next try comes soon
 DEFAULT_LIMIT = 10
 MAX_LIMIT = 400  # five years of a foreign private issuer's filings fit comfortably
 SYNC_DESCRIBE_MAX = 2  # a request reads this many new filings itself; more are read in the background
@@ -357,7 +358,7 @@ def fetch_filing_index(
     """The most recent ``limit`` filings (optionally one form type, optionally since a date) with every document explained.
     Filings already in ``known`` (keyed by accession number) are reused without touching EDGAR."""
     known = known or {}
-    with httpx.Client(headers=_user_agent(), timeout=TIMEOUT, follow_redirects=True) as client:
+    with paced_client(timeout=TIMEOUT, follow_redirects=True) as client:
         feed = fetch_feed(client, cik)
         return [
             known.get(r["accession"]) or describe_filing(client, cik, r["form"], r["date"], r["accession"], names, pause)
@@ -390,6 +391,7 @@ class FilingIndexCache:
         self._known: dict[str, dict[str, Any]] = self._load_store()
         self._feed: list[dict[str, str]] | None = None
         self._feed_at = 0.0
+        self._generation = 0  # bumped by invalidate(); a fetch that started before the bump does not count as fresh
         self._crawling = False
 
     @property
@@ -399,6 +401,12 @@ class FilingIndexCache:
     @property
     def crawling(self) -> bool:
         return self._crawling
+
+    def invalidate(self) -> None:
+        """Forget the feed's age so the next call reads the filing list again (a new filing was noticed)."""
+        with self._lock:
+            self._feed_at = 0.0
+            self._generation += 1
 
     def get(self, limit: int = DEFAULT_LIMIT, form: str | None = None) -> list[dict[str, Any]]:
         limit = max(1, min(limit, MAX_LIMIT))
@@ -439,22 +447,28 @@ class FilingIndexCache:
     def _current_feed(self) -> list[dict[str, str]]:
         with self._lock:
             feed = self._feed
+            generation = self._generation
             fresh = feed is not None and time.monotonic() - self._feed_at < self._ttl
         if fresh:
             return feed  # type: ignore[return-value]
         try:
-            with httpx.Client(headers=_user_agent(), timeout=TIMEOUT, follow_redirects=True) as client:
-                feed = fetch_feed(client, self._cik)
+            with paced_client(timeout=TIMEOUT, follow_redirects=True) as client:
+                fetched = fetch_feed(client, self._cik)
         except Exception as exc:  # noqa: BLE001 - a stale feed beats a failed call
             if feed is None:
                 raise
             log.warning("filing feed refresh failed, serving the previous list: %s", exc)
+            with self._lock:
+                self._feed_at = time.monotonic() - self._ttl + min(FEED_RETRY_SECONDS, self._ttl)  # try again soon, not in a full TTL
+            return feed
         with self._lock:
-            self._feed, self._feed_at = feed, time.monotonic()
-        return feed  # type: ignore[return-value]
+            self._feed = fetched
+            if self._generation == generation:  # an invalidate() during the fetch keeps the next call reading again
+                self._feed_at = time.monotonic()
+        return fetched
 
     def _describe_many(self, rows: list[dict[str, str]]) -> None:
-        with httpx.Client(headers=_user_agent(), timeout=TIMEOUT, follow_redirects=True) as client:
+        with paced_client(timeout=TIMEOUT, follow_redirects=True) as client:
             for r in rows:
                 if r["accession"] in self._known:
                     continue

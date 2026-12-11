@@ -20,7 +20,7 @@ from typing import Any
 
 import httpx
 
-from ticker_visibility.server.edgar_data import _user_agent
+from ticker_visibility.server.edgar_data import paced_client
 from ticker_visibility.server.filing_index import MAX_LIMIT, PAUSE_SECONDS, TIMEOUT, FilingIndexCache, kind_label
 
 log = logging.getLogger(__name__)
@@ -381,7 +381,7 @@ class ExhibitTextCache:
 
     def _fetch(self, url: str) -> tuple[str, int | None]:
         with self._edgar:
-            with httpx.Client(headers=_user_agent(), timeout=TIMEOUT, follow_redirects=True) as client, client.stream("GET", url) as r:
+            with paced_client(timeout=TIMEOUT, follow_redirects=True) as client, client.stream("GET", url) as r:
                 r.raise_for_status()
                 buf = bytearray()
                 truncated: int | None = None

@@ -227,7 +227,9 @@ def test_server_root_and_health_answer(profile):
     assert root.status_code == 200
     assert "/mcp" in root.text and "HYFT" in root.text
     assert "Connect your assistant: https://www.mindwalkai.com/connect-your-assistant" in root.text
-    assert health.status_code == 200 and health.json() == {"status": "ok", "ticker": "HYFT"}
+    assert health.status_code == 200
+    assert {k: health.json()[k] for k in ("status", "ticker")} == {"status": "ok", "ticker": "HYFT"}
+    assert health.json()["filings"]["interval_seconds"] == 600  # the new-filing watch reports on the health page
     assert head.status_code == 200 and head.headers["content-type"] == "application/json"
 
 

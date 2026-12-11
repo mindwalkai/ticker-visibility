@@ -45,7 +45,7 @@ from ticker_visibility.render.surfaces import (
     MCP_PATH,
     render_all,
 )
-from ticker_visibility.server import a2a, card_signing, discovery, edgar_data, filing_text, fx, indexnow, xbrl_instance
+from ticker_visibility.server import a2a, card_signing, discovery, edgar_data, filing_events, filing_text, fx, indexnow, watch, xbrl_instance
 from ticker_visibility.server.filing_index import DEFAULT_LIMIT as INDEX_DEFAULT_LIMIT
 from ticker_visibility.server.filing_index import MAX_LIMIT as INDEX_MAX_LIMIT
 from ticker_visibility.server.filing_index import FilingIndexCache, render_filings_markdown
@@ -132,6 +132,10 @@ class _FilingsCache:
                 self._at = time.monotonic()
             return self._value[:limit]
 
+    def invalidate(self) -> None:
+        with self._lock:
+            self._at = 0.0
+
     def _fetch(self) -> list[dict]:
         rec = fetch_edgar(self._profile.listing.cik)
         if not rec.ok:
@@ -168,6 +172,10 @@ class _PressCache:
                     log.warning("press release fetch failed: %s", exc)
             return self._rows[:limit]
 
+    def invalidate(self) -> None:
+        with self._lock:
+            self._at = 0.0
+
 
 class _FinancialsCache:
     """XBRL company facts summary, refreshed at most every FINANCIALS_TTL_SECONDS, with a USD view when the filings are in another currency."""
@@ -193,6 +201,10 @@ class _FinancialsCache:
                     self._summary, self._at = fresh, time.monotonic()
             summary = self._summary
         return self._with_usd(summary)
+
+    def invalidate(self) -> None:
+        with self._lock:
+            self._at = 0.0
 
     def _refresh(self) -> dict | None:
         """Company facts first, then any period a filed XBRL instance reports more recently than the API does."""
@@ -289,6 +301,11 @@ def _warm_up(*parts) -> None:
     threading.Thread(target=run, name="warm-up", daemon=True).start()
 
 
+def new_filing_hooks(caches: list, after: list) -> list:
+    """What runs when the watcher sees a new filing: every cache forgets its timer first, then the warm-up reads the filing and the engines are told."""
+    return [c.invalidate for c in caches] + list(after)
+
+
 def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | None = None, gated: bool | None = None, warm: bool = False) -> MCPServer:
     profile = load_profile(profile_path)
     gate = is_gated() if gated is None else gated
@@ -307,8 +324,14 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
     if "SEC_USER_AGENT" not in os.environ:
         log.warning("SEC_USER_AGENT is not set; set it to a contact string before publishing this server")
 
+    events = filing_events.ResultsCallCache(index, texts)
+
+    def live_profile() -> CompanyProfile:
+        """The profile with the events the filings announce merged in; past dates drop out through upcoming_events."""
+        return profile.model_copy(update={"events": filing_events.merge_events(profile.events, events.peek())})
+
     def surfaces() -> dict[str, str]:
-        return render_all(profile, base_url, today=date.today(), ask=ask_on)
+        return render_all(live_profile(), base_url, today=date.today(), ask=ask_on)
 
     server = MCPServer(
         name=f"{profile.short_name} Investor Facts",
@@ -340,7 +363,7 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         annotations=read_only("Upcoming events"),
     )
     def upcoming_events() -> list[dict]:
-        return [e.model_dump(mode="json") for e in profile.upcoming_events(date.today())]
+        return [e.model_dump(mode="json") for e in live_profile().upcoming_events(date.today())]
 
     @server.tool(
         title="Corporate history",
@@ -551,7 +574,8 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         mcp_url=f"{root}{MCP_PATH}",
         facts_url=f"{root}{FACTS_MD_PATH}",
     )
-    _register_http_extras(server, profile, base_url, counters, skills)
+    watcher = watch.FilingWatcher(profile.listing.cik, hooks=[])
+    _register_http_extras(server, profile, base_url, counters, skills, watcher)
     _register_filings_pages(server, profile, base_url, index, texts, counters)
     _register_discovery(server, profile, base_url, counters, surfaces, index, texts)
 
@@ -566,8 +590,24 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         ping = lambda: submitter.sync(page_urls())  # noqa: E731
     else:
         ping = lambda: log.info("IndexNow is off: %s is not set", indexnow.KEY_ENV)  # noqa: E731
+    # On a new filing: every timer forgotten, then the index and the events (the call date), the figures, the two short
+    # lists, the search engines told, and the slow text conversion last. The same parts warm the caches at start.
+    warm_parts = (
+        lambda: index.get(FILINGS_PAGE_LIMIT),
+        events.refresh,
+        fin.get,
+        lambda: filings.get(RECENT_FILINGS_MAX),
+        lambda: press.get(PRESS_MAX),
+        ping,
+        texts.prefetch,
+        lambda: watch.later(fin.invalidate),  # the XBRL companion of a results 6-K can reach the API after the filing
+        lambda: watch.later(events.invalidate),
+    )
+    watcher.hooks = new_filing_hooks(caches=[index, filings, press, fin, events], after=list(warm_parts))
+    server.tv_events, server.tv_watcher = events, watcher  # handles for tests and operators; the MCP server object is a plain Python object
     if warm:
-        _warm_up(lambda: index.get(FILINGS_PAGE_LIMIT), fin.get, texts.prefetch, ping)
+        _warm_up(watcher.check, *warm_parts)  # the first look only records what is on EDGAR, so nothing fires twice
+        _repeat(watch.WATCH_SECONDS, watcher.check, first=watch.WATCH_SECONDS)
         if key:
             _repeat(indexnow.RESYNC_SECONDS, ping)
 
@@ -705,7 +745,9 @@ def _register_jwks(server: MCPServer, signer: card_signing.CardSigner, counters:
         return JSONResponse(signer.jwks(), headers=PUBLIC_HEADERS)
 
 
-def _register_http_extras(server: MCPServer, profile: CompanyProfile, base_url: str, counters: RequestCounters, skills: a2a.Skills) -> None:
+def _register_http_extras(
+    server: MCPServer, profile: CompanyProfile, base_url: str, counters: RequestCounters, skills: a2a.Skills, watcher: watch.FilingWatcher
+) -> None:
     """Root pointer, health check, counters, and the A2A endpoint the agent card names."""
     root = base_url.rstrip("/")
     index = "\n".join(
@@ -737,7 +779,7 @@ def _register_http_extras(server: MCPServer, profile: CompanyProfile, base_url: 
 
     @server.custom_route(HEALTH_PATH, methods=["GET"], include_in_schema=False)
     async def _health(request: Request) -> Response:
-        return JSONResponse({"status": "ok", "ticker": profile.ticker}, headers={"Cache-Control": "no-store"})
+        return JSONResponse({"status": "ok", "ticker": profile.ticker, "filings": watcher.status()}, headers={"Cache-Control": "no-store"})
 
     for name, mime in STATIC_FILES:
         _register_static_file(server, name, mime)

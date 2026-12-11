@@ -20,7 +20,7 @@ from typing import Any
 
 import httpx
 
-from ticker_visibility.server.edgar_data import ANNUAL_DAYS, CONCEPTS, DURATION_FIELDS, EDGAR_ARCHIVE, QUARTER_DAYS, _user_agent, filing_url
+from ticker_visibility.server.edgar_data import ANNUAL_DAYS, CONCEPTS, DURATION_FIELDS, EDGAR_ARCHIVE, QUARTER_DAYS, filing_url, paced_client
 from ticker_visibility.server.filing_index import parse_index
 
 log = logging.getLogger(__name__)
@@ -348,7 +348,7 @@ def refresh_summary(summary: dict[str, Any], filings: list[dict[str, Any]], fetc
 def refresh_from_edgar(summary: dict[str, Any], cik: str, submissions: dict[str, Any], cache: dict[str, dict[str, Any] | None]) -> dict[str, Any]:
     """Network-backed :func:`refresh_summary`; ``cache`` keeps each filing's figures by accession across refreshes."""
     filings = xbrl_filings(submissions)
-    with httpx.Client(headers=_user_agent(), timeout=60, follow_redirects=True) as client:
+    with paced_client(timeout=60, follow_redirects=True) as client:
 
         def fetch(filing: dict[str, Any]) -> dict[str, Any] | None:
             if filing["accession"] not in cache:

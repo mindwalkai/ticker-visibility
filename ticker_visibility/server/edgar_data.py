@@ -9,6 +9,8 @@ from __future__ import annotations
 import logging
 import os
 import re
+import threading
+import time
 from typing import Any
 
 import httpx
@@ -34,15 +36,40 @@ def _user_agent() -> dict[str, str]:
     return {"User-Agent": os.environ.get("SEC_USER_AGENT", "ticker-visibility/0.1 (https://www.mindwalkai.com)"), "Accept-Encoding": "gzip"}
 
 
+PACE_SECONDS = 0.15  # about six requests a second from the whole process, whatever the number of threads; EDGAR allows ten
+_pace_lock = threading.Lock()
+_last_request = 0.0
+
+
+def pace() -> None:
+    """Wait until PACE_SECONDS have passed since the last EDGAR request from any thread of this process."""
+    global _last_request  # noqa: PLW0603 - one timestamp for the process is the point
+    with _pace_lock:
+        wait = _last_request + PACE_SECONDS - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        _last_request = time.monotonic()
+
+
+def paced_client(**kwargs: Any) -> httpx.Client:
+    """An httpx client that carries the SEC user agent and paces every request it sends."""
+    return httpx.Client(headers=_user_agent(), event_hooks={"request": [lambda request: pace()]}, **kwargs)
+
+
+def _get(url: str, timeout: float = 30) -> httpx.Response:
+    pace()
+    return httpx.get(url, headers=_user_agent(), timeout=timeout)
+
+
 def fetch_companyfacts(cik: str) -> dict[str, Any]:
-    r = httpx.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cik):010d}.json", headers=_user_agent(), timeout=30)
+    r = _get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cik):010d}.json")
     r.raise_for_status()
     return r.json()
 
 
 def fetch_submissions(cik: str) -> dict[str, Any]:
     """The EDGAR submissions feed: every filing with its form, dates and whether it carries XBRL."""
-    r = httpx.get(f"https://data.sec.gov/submissions/CIK{int(cik):010d}.json", headers=_user_agent(), timeout=30)
+    r = _get(f"https://data.sec.gov/submissions/CIK{int(cik):010d}.json")
     r.raise_for_status()
     return r.json()
 
@@ -211,8 +238,7 @@ def _cut_at_word(text: str, limit: int) -> str:
 def fetch_press_releases(cik: str, limit: int = 10, names: tuple[str, ...] = ()) -> list[dict[str, Any]]:
     """Recent Form 6-K filings that carry an EX-99 press release: date, headline, link to the exhibit.
     ``names`` (the issuer's legal and short names) sharpen the headline cut on exhibits without a wire tag."""
-    headers = _user_agent()
-    sub = httpx.get(f"https://data.sec.gov/submissions/CIK{int(cik):010d}.json", headers=headers, timeout=30).json()
+    sub = _get(f"https://data.sec.gov/submissions/CIK{int(cik):010d}.json").json()
     recent = sub["filings"]["recent"]
     out: list[dict[str, Any]] = []
     for form, filed, acc in zip(recent["form"], recent["filingDate"], recent["accessionNumber"]):
@@ -220,14 +246,14 @@ def fetch_press_releases(cik: str, limit: int = 10, names: tuple[str, ...] = ())
             continue
         base = filing_url(cik, acc)
         try:
-            index = httpx.get(base, headers=headers, timeout=30).text
+            index = _get(base).text
         except httpx.HTTPError:
             continue
         exhibits = [h for h in re.findall(r'href="(/Archives/edgar/data/\d+/\d+/[^"]+\.htm)"', index) if "ex99" in h.lower() or "ex-99" in h.lower()]
         if not exhibits:
             continue
         try:
-            html = httpx.get("https://www.sec.gov" + exhibits[0], headers=headers, timeout=30).text
+            html = _get("https://www.sec.gov" + exhibits[0]).text
         except httpx.HTTPError:
             continue
         text = re.sub(r"&nbsp;|&#160;", " ", re.sub(r"<[^>]+>", " ", html))
