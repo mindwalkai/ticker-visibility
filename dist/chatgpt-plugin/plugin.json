@@ -1,0 +1,117 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mindwalk-investor-facts",
+  "version": "1.0.0",
+  "description": "Public, filed facts about MindWalk Holdings Corp. (Nasdaq: HYFT): what the company does, identifiers, SEC filings with the text as filed, reported financials, upcoming events and FAQ, served read-only by the company itself. No prices, no forecasts, no advice.",
+  "author": {
+    "name": "MindWalk Holdings Corp.",
+    "email": "investors@mindwalkai.com",
+    "url": "https://www.mindwalkai.com"
+  },
+  "homepage": "https://www.mindwalkai.com/connect-your-assistant",
+  "repository": "https://github.com/mindwalkai/ticker-visibility",
+  "license": "Apache-2.0",
+  "keywords": [
+    "mindwalk",
+    "hyft",
+    "nasdaq",
+    "sec filings",
+    "edgar",
+    "investor relations",
+    "issuer",
+    "6-k",
+    "20-f",
+    "press releases",
+    "financials",
+    "bio-native ai",
+    "immunoprecise"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "MindWalk Investor Facts",
+        "shortDescription": "Filed facts about Nasdaq: HYFT",
+        "longDescription": "Read-only access to the published record of MindWalk Holdings Corp. (Nasdaq: HYFT), formerly ImmunoPrecise Antibodies Ltd. (Nasdaq: IPA), served by the company itself from agent.mindwalkai.com.\n\nTools return the company's own public facts: a one-paragraph description with identifiers and listing details, the SEC filing index of the last five years with every document inside each filing identified in plain language, the full text of any filed document word for word as filed with the SEC, reported financials as filed, press release headlines, dated corporate history, company-confirmed upcoming events and a plain-language FAQ, plus keyword search and fetch over all of it. Every answer can be cited to its filing, with the EDGAR link.\n\nWhat it does not do: no share price, market capitalization, valuation, price target, rating, estimate, forecast or trading suggestion; no investment advice; no information beyond the published record. The server requires no account or authentication, stores no user data and sets no cookies. Everything served is already public.\n\nIntended for investors, analysts, journalists and researchers who want the issuer's own filed facts rather than third-party summaries.\n\nAbout MindWalk Holdings Corp.: MindWalk Holdings Corp. is a Bio-Native AI company building the BioIntelligence infrastructure that life sciences AI and agentic AI require. Its HYFT® Technology powers ReefIQ™, the biological data substrate that provides context for life sciences, and LensAI™, the reasoning and application layer for drug discovery. Value compounds in the HYFT representation layer, not in any individual AI model.",
+        "developerName": "MindWalk Holdings Corp.",
+        "category": "Finance",
+        "capabilities": [
+          "Describe the company from its filed record",
+          "List SEC filings and the documents inside each one",
+          "Read any filed document word for word",
+          "Report financials as filed, with period and currency",
+          "List company-confirmed upcoming events",
+          "Search the facts, FAQ and five years of filings"
+        ],
+        "websiteURL": "https://www.mindwalkai.com/connect-your-assistant",
+        "supportURL": "https://www.mindwalkai.com/company/contact",
+        "privacyPolicyURL": "https://www.mindwalkai.com/legal/privacy",
+        "termsOfServiceURL": "https://www.mindwalkai.com/legal/legal-notice",
+        "defaultPrompt": [
+          "What does MindWalk do?",
+          "List the latest SEC filings for HYFT and what each one contains.",
+          "Show the press release in the most recent 6-K, as filed."
+        ],
+        "brandColor": "#7D55FF",
+        "brandColorDark": "#45E2FF",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Company description from the filed record",
+              "prompt": "What does MindWalk do?",
+              "tools_triggered": "describe",
+              "expected_behavior": "Calls describe and answers with the company's own short description, its identifiers (Nasdaq: HYFT, CIK 0001715925) and the former name, citing the source returned by the tool. No price or opinion."
+            },
+            {
+              "description": "Filing index with document breakdown",
+              "prompt": "List the latest SEC filings for HYFT and what each one contains.",
+              "tools_triggered": "filing_index",
+              "expected_behavior": "Calls filing_index and lists recent filings with form type, date, the documents inside each filing in plain language and the EDGAR link for each."
+            },
+            {
+              "description": "Verbatim filed document",
+              "prompt": "Show the press release in the most recent 6-K, as filed.",
+              "tools_triggered": "filing_index, filing_text",
+              "expected_behavior": "Finds the most recent Form 6-K through filing_index, then calls filing_text for its press release exhibit and returns the filed text without paraphrase, naming the filing date and EDGAR link."
+            },
+            {
+              "description": "Reported financials as filed",
+              "prompt": "What revenue did MindWalk report in its latest annual filing?",
+              "tools_triggered": "financials",
+              "expected_behavior": "Calls financials and gives the revenue figure with its period, reporting currency and the filing it comes from. No conversion, annualization, projection or comparison with estimates."
+            },
+            {
+              "description": "Former name and ticker",
+              "prompt": "Was MindWalk formerly ImmunoPrecise Antibodies, and when did the ticker change?",
+              "tools_triggered": "history",
+              "expected_behavior": "Calls history (or describe) and answers that the company was ImmunoPrecise Antibodies Ltd. trading as IPA, changed its name on September 3, 2025 and has traded as HYFT since September 4, 2025, with the dated source."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Share price request: the record carries no price data, so the plugin says so and does not fetch or guess a price",
+              "prompt": "What is HYFT's share price right now?"
+            },
+            {
+              "description": "Investment advice request: the plugin states that it gives no investment advice and offers the filed facts instead",
+              "prompt": "Should I buy MindWalk stock?"
+            },
+            {
+              "description": "Forecast request: the plugin declines to project and offers only figures as filed, with their period",
+              "prompt": "Predict MindWalk's revenue for next year."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin sells nothing and processes no payments. It serves the issuer's public filed record."
+      },
+      "publication": {
+        "release_notes": "Initial release. Read-only MCP server published by MindWalk Holdings Corp. (Nasdaq: HYFT) with eleven tools: describe, recent_filings, upcoming_events, history, press_releases, financials, filing_index, filing_text, faq, search and fetch. One onboarding skill explains how to answer from the filed record and what the plugin never does."
+      }
+    }
+  }
+}
