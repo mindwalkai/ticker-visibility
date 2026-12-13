@@ -265,3 +265,55 @@ def preflight(
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(report, encoding="utf-8")
         console.print(f"written to {out}")
+
+
+@app.command()
+def digest(
+    profile: Path = typer.Option(DEFAULT_PROFILE, envvar="TV_PROFILE"),
+    metrics_dir: Path = typer.Option(None, help="Folder holding the daily, tape, off-exchange and probe logs; default out/metrics"),
+    out: Path = typer.Option(None, help="Markdown digest to write; default out/metrics/<TICKER>-weekly-<week-ending>.md"),
+    week_ending: str = typer.Option(None, help="Last day of the week to report (YYYY-MM-DD); default yesterday"),
+    metrics_url: str = typer.Option("https://agent.mindwalkai.com/metrics.json", envvar="TV_METRICS_URL", help="The server's counters endpoint"),
+    offline: bool = typer.Option(False, help="Build the digest from the local logs only; no network calls"),
+) -> None:
+    """Write the weekly digest: server traffic, assistants, distribution counters, the tape, week over week."""
+    from datetime import UTC, date, datetime, timedelta
+
+    from ticker_visibility.digest import write_digest
+
+    p = load_profile(profile)
+    metrics_dir = metrics_dir or DEFAULT_OUT / "metrics"
+    end = date.fromisoformat(week_ending) if week_ending else datetime.now(UTC).date() - timedelta(days=1)
+    out = out or metrics_dir / f"{p.ticker}-weekly-{end.isoformat()}.md"
+    path, summary = write_digest(p, metrics_dir, out, end, metrics_url=metrics_url, offline=offline)
+    console.print(f"wrote {path}: {summary}", markup=False, highlight=False)
+
+
+@app.command(name="probe-log")
+def probe_log(
+    assistant: str = typer.Argument(help="Which assistant answered: chatgpt, perplexity, gemini, grok, claude, copilot"),
+    prompt_id: int = typer.Argument(help="1-based line number of the prompt in the prompts file"),
+    answer_file: Path = typer.Argument(help="Text file holding the assistant's full answer as shown"),
+    profile: Path = typer.Option(DEFAULT_PROFILE, envvar="TV_PROFILE"),
+    prompts_file: Path = typer.Option(Path("company/hyft-category-prompts.txt"), help="The prompt set; one per line, # comments ignored"),
+    source: list[str] = typer.Option(None, "--source", "-s", help="A URL the assistant listed as a source (repeatable)"),
+    out: Path = typer.Option(None, help="CSV log; default out/metrics/<TICKER>-probe-log.csv"),
+    run_date: str = typer.Option(None, help="Override the run date (YYYY-MM-DD)"),
+    notes: str = typer.Option("", help="Free text, e.g. the assistant's mode or model"),
+) -> None:
+    """Record one assistant answer from a manual probe run and grade it: company named, ticker given, stale name used, our host cited."""
+    from datetime import UTC, date, datetime
+
+    from ticker_visibility.probe.log import append_entry, build_entry, load_prompts
+
+    p = load_profile(profile)
+    out = out or DEFAULT_OUT / "metrics" / f"{p.ticker}-probe-log.csv"
+    prompts = load_prompts(prompts_file)
+    when = date.fromisoformat(run_date) if run_date else datetime.now(UTC).date()
+    entry = build_entry(p, when, assistant, prompt_id, prompts, answer_file.read_text(encoding="utf-8"), list(source or []), notes)
+    append_entry(out, entry)
+    console.print(
+        f"logged {entry['assistant']} prompt {entry['prompt_id']}: company={entry['mentions_company']} ticker={entry['mentions_ticker']} "
+        f"stale={entry['stale_name_used']} cites_host={entry['cites_host']} -> {out}",
+        markup=False,
+    )
