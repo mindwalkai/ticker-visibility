@@ -78,6 +78,8 @@ uv run tv probe  --profile company/hyft.yaml                              # ask 
 uv run tv preflight                                                       # before a quarterly release: is the 6-K on EDGAR, what does its XBRL report
 uv run tv metrics                                                         # append today's row of server calls and volume to out/metrics/
 uv run tv tape                                                            # append FINRA off-exchange rows
+uv run tv digest                                                          # weekly markdown from the metrics, tape and probe logs (Monday task)
+uv run tv probe-log chatgpt 3 answer.txt --source https://...                # grade and log one hand-run assistant answer
 ```
 
 | Piece | Path | Purpose |
@@ -88,6 +90,7 @@ uv run tv tape                                                            # appe
 | Audit | `ticker_visibility/audit/` | Fetches public data pages and scores identity consistency, profile completeness, reporting cadence and broker flags. |
 | Probe | `ticker_visibility/probe/` | Runs retail-style prompts through an assistant with web search and grades each answer against the profile. |
 | Metrics and tape | `ticker_visibility/metrics.py`, `tape.py` | Daily CSV rows: server request counters, probe visibility, consolidated and off-exchange volume from FINRA public files. |
+| Digest and probe log | `ticker_visibility/digest.py`, `probe/log.py` | `tv digest` renders the week (requests, tool calls, top agents since the last restart, volume, off-exchange share, probe results, distribution counts from PyPI, Hugging Face and GitHub) to `out/metrics/<TICKER>-weekly-<date>.md`; `tv probe-log` grades an answer pasted from a consumer assistant (company named, ticker given, stale name, our host cited) into `out/metrics/<TICKER>-probe-log.csv`. |
 | Pre-flight | `ticker_visibility/preflight.py` | Quarterly release checklist against EDGAR. |
 
 Deploy configs: `Dockerfile`, `fly.toml` (Fly.io, with a small volume for the crawl cache and counters), `render.yaml`. The container runs `tv serve` with no arguments and reads its settings from the environment.
