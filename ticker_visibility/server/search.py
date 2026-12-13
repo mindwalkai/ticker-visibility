@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ticker_visibility.model import CompanyProfile
-from ticker_visibility.render.surfaces import FACTS_MD_PATH
+from ticker_visibility.render.surfaces import FACTS_MD_PATH, render_identifiers_markdown
 from ticker_visibility.server.filing_index import kind_label
 from ticker_visibility.server.filing_text import ACCESSION_SHAPE, SLUG_SHAPE, document_slug, is_mirrored, text_path
 
@@ -33,7 +33,7 @@ _STOP = frozenset(
     }
 )  # fmt: skip
 _DOC_ID = re.compile(r"(\d{10}-\d{2}-\d{6})/([A-Za-z0-9_\-]{1,80})")
-_SIMPLE_ID = re.compile(r"facts|financials|events|faq-\d{1,3}|filing-\d{10}-\d{2}-\d{6}")
+_SIMPLE_ID = re.compile(r"facts|identifiers|financials|events|faq-\d{1,3}|filing-\d{10}-\d{2}-\d{6}")
 
 
 def tokens(text: str) -> list[str]:
@@ -87,6 +87,20 @@ class Corpus:
         facts_url = f"{self._root}{FACTS_MD_PATH}"
         docs = [
             Doc("facts", f"{name}: company facts", facts_url, "", self._facts_md, {"kind": "facts"}),
+            *(
+                [
+                    Doc(
+                        "identifiers",
+                        f"{name}: identifiers and their history (ticker, CUSIP, ISIN, FIGI, LEI)",
+                        facts_url,
+                        "",
+                        lambda: render_identifiers_markdown(p),
+                        {"kind": "identifiers"},
+                    )
+                ]
+                if render_identifiers_markdown(p)
+                else []
+            ),
             Doc("financials", f"{name}: reported financials (XBRL)", facts_url, "", lambda: json.dumps(self._financials(), indent=1), {"kind": "financials"}),
             Doc("events", f"{name}: upcoming events", facts_url, "", lambda: json.dumps(self._events(), indent=1), {"kind": "events"}),
         ]
@@ -155,7 +169,9 @@ class Corpus:
                     if text is None:
                         break
                     return {"id": doc.id, "title": doc.title, "text": text, "url": doc.url, "metadata": doc.metadata}
-        return {"error": "no such document; use search to find ids, or facts, financials, events, faq-<n>, filing-<accession>, <accession>/<document>"}
+        return {
+            "error": "no such document; use search to find ids, or facts, identifiers, financials, events, faq-<n>, filing-<accession>, <accession>/<document>"
+        }
 
 
 def _score(terms: list[str], phrase: str, title: str, text: str) -> tuple[float, str | None]:

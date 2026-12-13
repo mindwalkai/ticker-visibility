@@ -88,6 +88,59 @@ def _capital_skill(profile: CompanyProfile) -> list[dict]:
     ]
 
 
+def _identifier_block(profile: CompanyProfile) -> dict:
+    """FIGI, file number, LEI and the dated change history, each only when the profile carries it."""
+    lst = profile.listing
+    out: dict = {}
+    if lst.figi:
+        out["figi"] = lst.figi
+    if lst.share_class_figi:
+        out["share_class_figi"] = lst.share_class_figi
+    if lst.sec_file_number:
+        out["sec_file_number"] = lst.sec_file_number
+    if lst.lei:
+        out["lei"] = {"lei": lst.lei.lei, "registered_name": lst.lei.registered_name, "status": lst.lei.status}
+    if profile.identifier_history:
+        out["history"] = [
+            {"kind": c.kind, "old": c.old, "new": c.new, "effective": c.effective.isoformat(), "source": str(c.source.url) if c.source else None}
+            for c in profile.identifier_history
+        ]
+    return out
+
+
+def _identifier_sources(profile: CompanyProfile) -> list[dict]:
+    """The citations behind the identifier history, the FIGI lookup and the LEI record."""
+    rows = [(c.kind, c.source) for c in profile.identifier_history]
+    rows += [("figi", profile.listing.figi_source)]
+    rows += [("lei", profile.listing.lei.source if profile.listing.lei else None)]
+    return [{"kind": kind, **src.model_dump(mode="json")} for kind, src in rows if src]
+
+
+def render_identifiers_markdown(profile: CompanyProfile) -> str:
+    """The section "Identifiers and their history": one line per change, the FIGI and the LEI with its status. Empty when there is nothing to say."""
+    lst = profile.listing
+    if not (profile.identifier_history or lst.figi or lst.lei):
+        return ""
+    lines = ["## Identifiers and their history", ""]
+    for c in profile.identifier_history:
+        src = f" ([{c.source.document}]({c.source.url}))" if c.source else ""
+        lines.append(f"- {c.effective.isoformat()}: {c.kind} {c.old} to {c.new}{src}")
+    if lst.figi:
+        fig = f"- FIGI: composite {lst.figi}" + (f", share class {lst.share_class_figi}" if lst.share_class_figi else "")
+        if lst.figi_source:
+            fig += f" ([{lst.figi_source.document}]({lst.figi_source.url}), looked up {lst.figi_source.date.isoformat()})"
+        lines.append(fig)
+    if lst.sec_file_number:
+        lines.append(f"- SEC file number: {lst.sec_file_number}")
+    if lst.lei:
+        lei = lst.lei
+        line = f"- LEI: {lei.lei}, registered under the name {lei.registered_name}, registration status {lei.status.upper()}"
+        if lei.source:
+            line += f" ([{lei.source.document}]({lei.source.url}), looked up {lei.source.date.isoformat()})"
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
 def render_facts_json(profile: CompanyProfile, base_url: str, today: date | None = None, agents: bool = True, agent_base_url: str | None = None) -> str:
     """Flat, stable JSON of public facts. The thing a bot should fetch first."""
     agent_base = agent_base_url or base_url
@@ -107,6 +160,7 @@ def render_facts_json(profile: CompanyProfile, base_url: str, today: date | None
             "isin": profile.listing.isin,
             "sic": profile.listing.sic,
             "sic_description": profile.listing.sic_description,
+            **_identifier_block(profile),
         },
         "classification": {
             "sector": profile.listing.sector,
@@ -132,7 +186,10 @@ def render_facts_json(profile: CompanyProfile, base_url: str, today: date | None
         "upcoming_events": [{**e.model_dump(mode="json")} for e in profile.upcoming_events(today)],
         "faq": [f.model_dump() for f in profile.faq],
         "history": [h.model_dump(mode="json") for h in profile.history],
-        "sources": {k: c.model_dump(mode="json") for k, c in profile.citations.items()},
+        "sources": {
+            **{k: c.model_dump(mode="json") for k, c in profile.citations.items()},
+            **({"identifier_history": _identifier_sources(profile)} if _identifier_sources(profile) else {}),
+        },
         "links": {
             "website": str(profile.website),
             "investor_relations": str(profile.ir_url),
@@ -195,6 +252,9 @@ def render_facts_markdown(profile: CompanyProfile, base_url: str, today: date | 
         lines.append(f"| Employees | {profile.employees} |")
     if profile.founded:
         lines.append(f"| Founded | {profile.founded} |")
+    identifiers_md = render_identifiers_markdown(profile)
+    if identifiers_md:
+        lines += ["", *identifiers_md.rstrip("\n").split("\n")]
     lines += ["", "## Platforms and products", ""]
     lines += [f"- **{p.name}**: {p.summary}" for p in profile.products]
     if profile.pipeline:
@@ -355,6 +415,11 @@ def render_llms_txt(profile: CompanyProfile, base_url: str, agents: bool = True,
                 ", share structure, registration statements, corrections to third-party data" if (profile.capital_structure or profile.data_corrections) else ""
             ),
             f"- [Company facts (JSON)]({_url(base_url, FACTS_JSON_PATH)}): the same facts as structured data",
+            *(
+                [f"- The former ticker, CUSIP and ISIN and the dates they changed are listed on the facts pages ({FACTS_MD_PATH}, {FACTS_JSON_PATH})."]
+                if profile.identifier_history
+                else []
+            ),
             f"- [Investor relations]({profile.ir_url}): releases, filings, presentations",
             f"- [SEC filings](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={profile.listing.cik}): "
             + (", ".join("Form " + f for f in profile.reporting.periodic_forms) or "periodic reports"),
@@ -387,6 +452,19 @@ def render_jsonld(profile: CompanyProfile, base_url: str) -> str:
             {"@type": "PropertyValue", "propertyID": "CIK", "value": profile.listing.cik},
             *([{"@type": "PropertyValue", "propertyID": "ISIN", "value": profile.listing.isin}] if profile.listing.isin else []),
             *([{"@type": "PropertyValue", "propertyID": "CUSIP", "value": profile.listing.cusip}] if profile.listing.cusip else []),
+            *([{"@type": "PropertyValue", "propertyID": "FIGI", "value": profile.listing.figi}] if profile.listing.figi else []),
+            *(
+                [
+                    {
+                        "@type": "PropertyValue",
+                        "propertyID": "LEI",
+                        "value": profile.listing.lei.lei,
+                        "description": f"Registration status {profile.listing.lei.status}",
+                    }
+                ]
+                if profile.listing.lei
+                else []
+            ),
         ],
         "knowsAbout": profile.keywords,
         "sameAs": [str(v) for v in profile.social.values()] + [f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={profile.listing.cik}"],

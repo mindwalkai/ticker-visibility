@@ -29,6 +29,24 @@ listing:
   cik: "0001715925"
   cusip: "602687105"
   isin: CA6026871054
+  # FIGI is from the OpenFIGI public API and the LEI from the GLEIF register, both looked up on 2026-12-13 for ISIN CA6026871054.
+  figi: BBG000CR68W7
+  share_class_figi: BBG001S60P25
+  figi_source:
+    document: OpenFIGI mapping for ISIN CA6026871054
+    date: 2026-12-13
+    url: https://www.openfigi.com/search?q=CA6026871054
+    note: Composite and share-class FIGI as returned by the OpenFIGI API
+  sec_file_number: 001-39530
+  lei:
+    lei: 549300VULMFHRONS7K42
+    registered_name: IMMUNOPRECISE ANTIBODIES LTD.
+    status: lapsed
+    source:
+      document: GLEIF LEI record 549300VULMFHRONS7K42
+      date: 2026-12-13
+      url: https://search.gleif.org/#/record/549300VULMFHRONS7K42
+      note: Registered under the former name; status LAPSED
   sic: "2834"
   sic_description: Pharmaceutical Preparations
   sector: Healthcare
@@ -276,6 +294,45 @@ history:
       document: Form 6-K, press release of September 21, 2026
       date: 2026-09-21
       url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526396193/press_release_sep_21_202.htm
+
+# Identifier changes, oldest first. The FIGI and LEI sit in the listing block above.
+identifier_history:
+  - kind: name
+    old: ImmunoPrecise Antibodies Ltd.
+    new: MindWalk Holdings Corp.
+    effective: 2025-09-03
+    source:
+      document: Form 20-F for the fiscal year ended April 30, 2026
+      date: 2026-07-23
+      url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+      note: 'Item 4.A, "On September 3, 2025, the Company changed its name to MindWalk Holdings Corp."'
+  - kind: ticker
+    old: IPA
+    new: HYFT
+    effective: 2025-09-04
+    source:
+      document: Form 20-F for the fiscal year ended April 30, 2026
+      date: 2026-07-23
+      url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526312694/hyft-20260430.htm
+      note: Item 4.A, trading under HYFT effective September 4, 2025
+  - kind: cusip
+    old: 45257F200
+    new: "602687105"
+    effective: 2026-09-21
+    source:
+      document: Form 6-K, press release of September 21, 2026
+      date: 2026-09-21
+      url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526396193/press_release_sep_21_202.htm
+      note: New CUSIP 602687105 and ISIN CA6026871054; CIK and file number 001-39530 from EDGAR
+  - kind: isin
+    old: CA45257F2008
+    new: CA6026871054
+    effective: 2026-09-21
+    source:
+      document: Form 6-K, press release of September 21, 2026
+      date: 2026-09-21
+      url: https://www.sec.gov/Archives/edgar/data/1715925/000119312526396193/press_release_sep_21_202.htm
+      note: New CUSIP 602687105 and ISIN CA6026871054; CIK and file number 001-39530 from EDGAR
 
 # Share structure, registration statements and data corrections live in company/hyft.gated.yaml,
 # a sibling file that git ignores. The loader merges it when it is present; without it the gated

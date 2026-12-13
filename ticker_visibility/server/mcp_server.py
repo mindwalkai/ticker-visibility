@@ -343,7 +343,7 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
 
     @server.tool(
         title="Describe the company",
-        description="One-paragraph description plus identity, listing, classification and reporting facts.",
+        description="One-paragraph description plus identity, listing, classification and reporting facts; identifier changes are listed.",
         annotations=read_only("Describe the company"),
     )
     def describe() -> dict:
@@ -530,7 +530,7 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
     @server.tool(
         title="Fetch one document by id",
         description=(
-            "The full text behind a search result id: facts, financials, events, faq-<n>, filing-<accession> or "
+            "The full text behind a search result id: facts, identifiers, financials, events, faq-<n>, filing-<accession> or "
             "<accession>/<document> for a filed document word for word as filed, with its source URL."
         ),
         annotations=read_only("Fetch one document by id"),

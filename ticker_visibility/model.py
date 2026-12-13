@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from datetime import date
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field, HttpUrl, field_validator
@@ -60,6 +61,25 @@ class HistoryEvent(BaseModel):
     source: Citation | None = None
 
 
+class IdentifierChange(BaseModel):
+    """One change of a public identifier (name, ticker, CUSIP or ISIN), with the document that records it."""
+
+    kind: Literal["name", "ticker", "cusip", "isin"]
+    old: str
+    new: str
+    effective: date
+    source: Citation | None = None
+
+
+class Lei(BaseModel):
+    """A Legal Entity Identifier as the GLEIF register shows it, including a lapsed registration."""
+
+    lei: str
+    registered_name: str = Field(description="The name on the GLEIF record, which may be a former name")
+    status: str = Field(description="Registration status as GLEIF shows it, e.g. issued, lapsed")
+    source: Citation | None = None
+
+
 class Listing(BaseModel):
     ticker: str
     exchange: str = Field(description="Exchange MIC or common name, e.g. XNAS")
@@ -67,6 +87,11 @@ class Listing(BaseModel):
     cik: str
     cusip: str | None = None
     isin: str | None = None
+    figi: str | None = Field(default=None, description="Composite FIGI from the OpenFIGI API")
+    share_class_figi: str | None = None
+    figi_source: Citation | None = Field(default=None, description="The OpenFIGI lookup the FIGI and share-class FIGI come from")
+    sec_file_number: str | None = None
+    lei: Lei | None = None
     sic: str | None = None
     sic_description: str | None = None
     sector: str | None = None
@@ -207,6 +232,7 @@ class CompanyProfile(BaseModel):
         description="Fact name to the filing it comes from: legal_name, former_names, headquarters, employees, identifiers, name_change, ticker_change, fiscal_year_end, executives, founded",
     )
     history: list[HistoryEvent] = Field(default_factory=list, description="Dated corporate events, each with its source")
+    identifier_history: list[IdentifierChange] = Field(default_factory=list, description="Name, ticker, CUSIP and ISIN changes, oldest first")
     capital_structure: CapitalStructure | None = None
     registrations: list[RegistrationStatement] = Field(default_factory=list, description="Shelf and plan registration statements with their effectiveness")
     data_corrections: list[DataCorrection] = Field(
