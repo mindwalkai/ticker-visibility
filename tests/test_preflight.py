@@ -13,7 +13,27 @@ from ticker_visibility.model import load_profile, profile_text
 from ticker_visibility.preflight import Finding, build_report, find_quarter_filing, quarter_label, stale_items, text_mentions
 
 PROFILE = Path(__file__).resolve().parents[1] / "company" / "hyft.yaml"
+Q1_END = date(2026, 7, 31)
 Q2_END = date(2026, 10, 31)
+
+
+def _rewound_to_q1(profile):
+    """A copy of the live profile dated back to the first quarter, the way it stood before the Q2 edits."""
+    cs = profile.capital_structure
+    return profile.model_copy(
+        update={
+            "capital_structure": cs.model_copy(
+                update={
+                    "shares_outstanding": [s for s in cs.shares_outstanding if s.as_of < Q2_END],
+                    "dilutive_instruments": [d.model_copy(update={"as_of": Q1_END}) for d in cs.dilutive_instruments],
+                    "fully_diluted": cs.fully_diluted.model_copy(update={"as_of": Q1_END}),
+                    "repurchase_program": "No shares were repurchased in fiscal 2026, and none are reported in the first quarter of fiscal 2027.",
+                }
+            ),
+            "data_corrections": [c.model_copy(update={"as_of": Q1_END}) for c in profile.data_corrections],
+        }
+    )
+
 
 FILINGS = [
     {"form": "6-K", "filed": "2026-09-14", "report_date": "2026-07-31", "accession": "0001193125-26-390714", "kind": "interim"},
@@ -66,7 +86,7 @@ def test_find_quarter_filing_matches_the_report_date_only():
 
 @requires_gated
 def test_stale_items_flag_every_profile_field_still_dated_to_the_old_quarter(profile):
-    items = stale_items(profile, Q2_END)
+    items = stale_items(_rewound_to_q1(profile), Q2_END)
     by_item = {f.item: f for f in items}
     assert by_item["shares_outstanding"].level == "todo" and "2026-10-13" in by_item["shares_outstanding"].detail
     for kind in ("options", "rsus", "warrants"):
@@ -106,7 +126,7 @@ def test_text_mentions_finds_lines_naming_the_previous_quarter(yaml_text):
 
 @requires_gated
 def test_report_before_the_filing_says_so_and_still_lists_the_work(profile, yaml_text):
-    report = build_report(profile, yaml_text, Q2_END, filing=None, period=None, statements_url=None)
+    report = build_report(_rewound_to_q1(profile), yaml_text, Q2_END, filing=None, period=None, statements_url=None)
     assert "not on EDGAR yet" in report and "Q2 FY2027" in report
     assert "flyctl deploy --app mindwalk-agent --remote-only --ha=false" in report
     assert "shares_outstanding" in report and "first quarter" in report

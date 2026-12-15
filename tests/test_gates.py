@@ -1,5 +1,10 @@
+from datetime import date, timedelta
+
 from ticker_visibility.audit import SurfaceRecord, consolidate, evaluate_gates, overall_score
 from ticker_visibility.audit.gates import prioritized_actions
+
+# A date that stays in the future: the earnings-date gate fails on any past date, confirmed or not.
+FUTURE_EARNINGS_DATE = (date.today() + timedelta(days=120)).strftime("%b %d, %Y")
 
 
 def _rec(surface, **fields):
@@ -16,7 +21,7 @@ def _full_profile_fields(**overrides):
         "country": "United States",
         "employees": 77,
         "executives": ["A. Person"],
-        "next_earnings_date": "Dec 14, 2026",
+        "next_earnings_date": FUTURE_EARNINGS_DATE,
         "website": "https://example.test",
     }
     return {**base, **overrides}
@@ -69,7 +74,7 @@ def test_estimated_earnings_date_is_a_warning_not_a_pass():
     records = [
         _rec(
             "stockanalysis",
-            next_earnings_date="Dec 14, 2026",
+            next_earnings_date=FUTURE_EARNINGS_DATE,
             next_earnings_confirmed=False,
             **{k: v for k, v in _full_profile_fields().items() if k != "next_earnings_date"},
         )

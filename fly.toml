@@ -7,6 +7,8 @@ primary_region = "iad"
   dockerfile = "Dockerfile"
 
 [env]
+  # Q2 FY2027 gate opened 2026-12-15 on the release owner's go: share structure, registrations, corrections and the USD view are served.
+  PRE_Q2_GATE = "0"
   TV_BASE_URL = "https://agent.mindwalkai.com"
   TV_PROFILE = "company/hyft.yaml"
   PORT = "8000"
