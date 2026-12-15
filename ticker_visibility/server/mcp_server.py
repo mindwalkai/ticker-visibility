@@ -69,9 +69,38 @@ PRESS_MAX = 25
 RECENT_FILINGS_MAX = 40
 INDEX_TOOL_MAX = 100  # one tool call returns at most this many explained filings; the /filings pages show the whole window
 # Declared bounds on every list limit: the schema says them, out-of-range values are refused, nothing is clamped silently.
-RecentLimit = Annotated[int, Field(strict=True, ge=1, le=RECENT_FILINGS_MAX, description=f"How many filings, 1 to {RECENT_FILINGS_MAX}")]
-PressLimit = Annotated[int, Field(strict=True, ge=1, le=PRESS_MAX, description=f"How many releases, 1 to {PRESS_MAX}")]
-IndexLimit = Annotated[int, Field(strict=True, ge=1, le=INDEX_TOOL_MAX, description=f"How many filings, 1 to {INDEX_TOOL_MAX}")]
+RecentLimit = Annotated[
+    int, Field(strict=True, ge=1, le=RECENT_FILINGS_MAX, description=f"How many filings to return, newest first, 1 to {RECENT_FILINGS_MAX}; default 10")
+]
+PressLimit = Annotated[int, Field(strict=True, ge=1, le=PRESS_MAX, description=f"How many releases to return, newest first, 1 to {PRESS_MAX}; default 10")]
+IndexLimit = Annotated[int, Field(strict=True, ge=1, le=INDEX_TOOL_MAX, description=f"How many filings to return, newest first, 1 to {INDEX_TOOL_MAX}")]
+FormFilter = Annotated[
+    str | None,
+    Field(description="Optional form type to keep, for example 6-K, 20-F, F-3 or S-8, matched case-insensitively; omit for every form"),
+]
+Accession = Annotated[str, Field(description="Accession number of the filing as shown by filing_index, for example 0001193125-26-496147")]
+DocumentName = Annotated[
+    str,
+    Field(description="Document name inside that filing as shown by filing_index: the last part of its text_url, with or without .md, for example hyft-ex99_1"),
+]
+SearchQuery = Annotated[
+    str,
+    Field(
+        description=(
+            "Words to look for, matched literally and case-insensitively; up to 8 distinct terms count, common words are ignored, "
+            "no operators or quotes. Use the words likely to appear in the document, for example: ReefIQ Teva, at-the-market, shares outstanding"
+        ),
+    ),
+]
+DocumentId = Annotated[
+    str,
+    Field(
+        description=(
+            "The id of a search result: facts, identifiers, financials, events, faq-<n>, filing-<accession> for a filing's summary, "
+            "or <accession>/<document> for the text of a filed document, for example 0001193125-26-496147/hyft-ex99_1"
+        ),
+    ),
+]
 HTTP_CACHE_SECONDS = 300
 A2A_PATH = "/a2a"
 HEALTH_PATH = "/healthz"
@@ -343,7 +372,12 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
 
     @server.tool(
         title="Describe the company",
-        description="One-paragraph description plus identity, listing, classification and reporting facts; identifier changes are listed.",
+        description=(
+            "Start here. One paragraph on what the company does, then its identity and listing facts: legal and former names, ticker and "
+            "exchange, CIK, CUSIP, ISIN, FIGI and LEI, headquarters and incorporation, fiscal year end and reporting forms, sector, employees, "
+            "executives, products and pipeline; identifier changes are listed with their dates. Returns one JSON document with a sources map "
+            "citing each fact to the filing it comes from. Takes no parameters; for a specific term use search, for figures use financials."
+        ),
         annotations=read_only("Describe the company"),
     )
     def describe() -> dict:
@@ -351,7 +385,11 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
 
     @server.tool(
         title="Recent SEC filings",
-        description="Most recent SEC filings from EDGAR with form, date and document link.",
+        description=(
+            "Quick list of the newest SEC filings from EDGAR, newest first, refreshed every ten minutes: form type, filing date, "
+            "accession number and the link to the filing's index page. Use it to see what was filed last or whether a new filing exists. "
+            "To learn what each filing contains use filing_index; to read a document's words use filing_text or fetch."
+        ),
         annotations=read_only("Recent SEC filings"),
     )
     def recent_filings(limit: RecentLimit = 10) -> list[dict]:
@@ -359,7 +397,11 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
 
     @server.tool(
         title="Upcoming events",
-        description="Upcoming earnings dates, conferences and milestones with confirmation status.",
+        description=(
+            "Future events the company itself has confirmed: results dates and calls read from the filed Form 6-K announcements, plus "
+            "conferences and milestones it has announced. Each entry carries the date, time, kind, description, a confirmed flag and the "
+            "filing it comes from. Returns an empty list when nothing is scheduled; vendor-estimated dates are never included. Takes no parameters."
+        ),
         annotations=read_only("Upcoming events"),
     )
     def upcoming_events() -> list[dict]:
@@ -367,7 +409,12 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
 
     @server.tool(
         title="Corporate history",
-        description="Dated corporate events (incorporation, Nasdaq listing, BioStrand acquisition, name and ticker changes, identifier changes), each with the filing it comes from.",
+        description=(
+            "Dated corporate events, oldest first: incorporation, the Nasdaq listing, the BioStrand acquisition, the name change from "
+            "ImmunoPrecise Antibodies to MindWalk Holdings and the ticker change from IPA to HYFT, with the identifier changes that came "
+            "with them. Each entry gives the date, what happened and the filing it comes from. Use it to resolve an old name or ticker to "
+            "the current company; describe carries the same identifier changes in summary form. Takes no parameters."
+        ),
         annotations=read_only("Corporate history"),
     )
     def history() -> list[dict]:
@@ -375,7 +422,11 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
 
     @server.tool(
         title="Recent press releases",
-        description="Headlines of recent press releases as furnished to the SEC on Form 6-K, with date and link to the exhibit.",
+        description=(
+            "Headlines of the company's recent press releases as furnished to the SEC on Form 6-K, newest first, each with the date, the "
+            "headline and the link to the exhibit. Use it for a dated list of announcements. For the full text of one release call "
+            "filing_text with its accession and document name, or search for a phrase and fetch the result."
+        ),
         annotations=read_only("Recent press releases"),
     )
     def press_releases(limit: PressLimit = 10) -> list[dict]:
@@ -384,14 +435,17 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
     @server.tool(
         title="Reported financials",
         description=(
-            "Latest annual and latest interim figures (revenue, profit or loss, cash, total assets, equity) and shares outstanding, as reported "
-            "to the SEC in XBRL, with form, filing date and link."
+            "The company's reported figures as filed with the SEC in XBRL: the latest annual and the latest interim period, each with "
+            "revenue, profit or loss, cash, total assets, equity and shares outstanding, the reporting currency, the period end, and the "
+            "form, filing date and EDGAR link they come from. Use it for any number; the figures are as filed, never estimates."
             + (
                 ""
                 if gate  # the usd block is off behind the gate; a description must not promise what the tool does not return
                 else " When the company reports in a currency other than the one its shares trade in, a usd block restates each figure "
                 "at Bank of Canada rates and names the rate and date used."
             )
+            + " Takes no parameters."
+            + ("" if gate else " For dated share counts and dilutive instruments use capital_structure.")
         ),
         annotations=read_only("Reported financials"),
     )
@@ -402,12 +456,13 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         title="Filings explained",
         description=(
             "Recent SEC filings with every document inside each one identified in plain language: which exhibit is the press release, "
-            "the interim financial statements, the MD&A, the officer certifications or the meeting materials, each with its EDGAR link. "
-            "Optional form filter such as 6-K, 20-F or F-3."
+            "the interim financial statements, the MD&A, the officer certifications or the meeting materials, each with its EDGAR link "
+            "and, for documents served as text, a text_url. Use this rather than recent_filings when you need to know what is inside a "
+            "filing or which document to read next; pass its accession and document name to filing_text."
         ),
         annotations=read_only("Filings explained"),
     )
-    def filing_index(limit: IndexLimit = INDEX_DEFAULT_LIMIT, form: str | None = None) -> list[dict]:
+    def filing_index(limit: IndexLimit = INDEX_DEFAULT_LIMIT, form: FormFilter = None) -> list[dict]:
         return filing_text.with_text_urls(index.get(limit, form), base_url)
 
     @server.tool(
@@ -416,11 +471,13 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         description=(
             "The full text of one document inside a filing, word for word as filed with the SEC: a press release, shareholder letter, "
             "MD&A, financial statements or meeting material. Give the accession number and the document name shown by filing_index "
-            "(the text_url ends in <document>.md). Cover pages, certifications and contracts are not served; use their EDGAR link."
+            "(the text_url ends in <document>.md). Returns the filing's form and date, the document type, its EDGAR source URL and the full "
+            "text as markdown. Cover pages, certifications and contracts are not served; use their EDGAR link. fetch returns the same text "
+            "from a search result id; use this tool when you already know the accession number and document name."
         ),
         annotations=read_only("Filed document text"),
     )
-    def filing_text_tool(accession: str, document: str) -> dict:
+    def filing_text_tool(accession: Accession, document: DocumentName) -> dict:
         slug = document[: -len(".md")] if document.endswith(".md") else document
         located = texts.locate(accession.strip(), slug.strip())
         if located is None:
@@ -457,7 +514,10 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
 
         @server.tool(
             title="Registration statements",
-            description="Shelf (F-3) and plan (S-8) registration statements: file number, filing and effectiveness dates, status, capacity and prospectus supplements such as at-the-market programs.",
+            description=(
+                "Shelf (F-3) and plan (S-8) registration statements: file number, filing and effectiveness dates, status, capacity and "
+                "prospectus supplements such as at-the-market programs, each with its EDGAR link. Takes no parameters."
+            ),
             annotations=read_only("Registration statements"),
         )
         def registration_statements() -> list[dict]:
@@ -466,8 +526,10 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         @server.tool(
             title="Data corrections",
             description=(
-                "Facts that third-party data pages often show wrongly for this company (name, address, currency, share count, identifiers, "
-                "listing tier, filer forms, dates) with the value the filings give, the as-of date and the source document."
+                "Check this before repeating a third-party data page about the company. Lists the fields such pages often show wrongly: "
+                "company name and ticker, headquarters, reporting currency, shares outstanding and fully diluted count, CUSIP and ISIN, "
+                "listing tier, periodic report forms, fiscal year, founding year, dividends and buybacks. Each entry gives what is often "
+                "shown, the value the filings give, the as-of date and the source document with its EDGAR link. Takes no parameters."
             ),
             annotations=read_only("Data corrections"),
         )
@@ -476,7 +538,12 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
 
     @server.tool(
         title="Frequently asked questions",
-        description="Frequently asked questions with the company's own answers.",
+        description=(
+            "The company's own short answers to the questions investors ask most: what it does, where it is listed, whether it is a US "
+            "company, how and in which currency it reports, where its filings are, what HYFT, ReefIQ and LensAI are. Returns a list of "
+            "question and answer pairs in the company's wording. Use it for an overview or for the official phrasing of a basic fact; "
+            "use search for a specific term and financials for figures. Takes no parameters."
+        ),
         annotations=read_only("Frequently asked questions"),
     )
     def faq() -> list[dict]:
@@ -516,13 +583,15 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
     @server.tool(
         title="Search the published facts and filings",
         description=(
-            "Keyword search over the company facts, FAQ, reported financials, every SEC filing of the last "
-            f"{FILINGS_HISTORY_YEARS} years and the text of filed documents. Returns ids for fetch, titles, URLs and snippets. "
-            "Retrieval only, no model."
+            "Keyword search across everything this server publishes: the company facts, FAQ, reported financials, events, every SEC filing "
+            f"of the last {FILINGS_HISTORY_YEARS} years and the full text of filed press releases, letters, financial statements, MD&A and "
+            "meeting materials. Plain term matching with title hits weighted, newest first among equal scores; no model, no synonyms. "
+            "Returns up to 10 results, each with an id for fetch, a title, a URL and a snippet around the first hit. Read a result in "
+            "full with fetch; when you already know the accession number and document name, filing_text is the direct route."
         ),
         annotations=read_only("Search the published facts and filings"),
     )
-    def search(query: str) -> dict:
+    def search(query: SearchQuery) -> dict:
         if not retrieval_limiter.allow():
             raise ToolError(RETRIEVAL_LIMIT_MESSAGE)
         return {"results": corpus.search(query)}
@@ -531,11 +600,12 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         title="Fetch one document by id",
         description=(
             "The full text behind a search result id: facts, identifiers, financials, events, faq-<n>, filing-<accession> or "
-            "<accession>/<document> for a filed document word for word as filed, with its source URL."
+            "<accession>/<document> for a filed document word for word as filed, with its title, source URL and metadata. Call search "
+            "first to get ids; filing_text serves the same filed documents by accession number and document name."
         ),
         annotations=read_only("Fetch one document by id"),
     )
-    def fetch(id: str) -> dict:  # noqa: A002 - retrieval clients send the field under this name
+    def fetch(id: DocumentId) -> dict:  # noqa: A002 - retrieval clients send the field under this name
         if not retrieval_limiter.allow():
             raise ToolError(RETRIEVAL_LIMIT_MESSAGE)
         found = corpus.fetch(id)
