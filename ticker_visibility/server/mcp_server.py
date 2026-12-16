@@ -503,7 +503,9 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
             title="Capital structure",
             description=(
                 "Shares outstanding by date, options, RSUs and warrants, the fully diluted count, equity plan reserve, holders above 5%, "
-                "insider holdings, repurchase program, dividends, debt and transfer agent, each as a filing states it, with sources."
+                "insider holdings, repurchase program, dividends, debt and transfer agent, each as a filing states it, with sources. "
+                "Use it for any share count or dilution question and for who holds the stock; the most recent entry is the current one. "
+                "For what the company is registered to sell use registration_statements; for period figures use financials. Takes no parameters."
             ),
             annotations=read_only("Capital structure"),
         )
@@ -515,8 +517,12 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         @server.tool(
             title="Registration statements",
             description=(
-                "Shelf (F-3) and plan (S-8) registration statements: file number, filing and effectiveness dates, status, capacity and "
-                "prospectus supplements such as at-the-market programs, each with its EDGAR link. Takes no parameters."
+                "What the company is registered to sell: each shelf (F-3) and plan (S-8) registration statement with its file number, "
+                "filing and effectiveness dates, status, remaining capacity and the prospectus supplements drawn on it, such as "
+                "at-the-market programs, each with its EDGAR link. Use it to answer how much the company can still raise under a shelf, "
+                "whether an ATM is in place, or when a registration expires; it reports the registrations as filed, not any intention to "
+                "use them. For shares already outstanding, options, RSUs and warrants use capital_structure; for cash and reported figures "
+                "use financials. Takes no parameters."
             ),
             annotations=read_only("Registration statements"),
         )
