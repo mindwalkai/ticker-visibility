@@ -322,6 +322,24 @@ def test_filing_index_invalidate_during_a_fetch_keeps_the_next_call_reading_agai
     assert len(reads) == 3
 
 
+def test_filing_index_invalidate_works_on_a_freshly_booted_host(monkeypatch):
+    """Monotonic time counts from boot; an age sentinel of 0.0 looked fresh for the first TTL after a deploy, so invalidate() did nothing."""
+    monkeypatch.setattr(fi.time, "monotonic", lambda: 10.0)
+    reads: list[int] = []
+
+    def fake_feed(client, cik):
+        reads.append(1)
+        return _feed(("6-K", "2026-12-08", "a"))
+
+    monkeypatch.setattr(fi, "fetch_feed", fake_feed)
+    monkeypatch.setattr(fi, "describe_filing", _described)
+    cache = fi.FilingIndexCache("1", ("X",), since="2021-01-01", pause=0, ttl=3600)
+    cache.get(1)
+    cache.invalidate()
+    cache.get(1)
+    assert len(reads) == 2
+
+
 def test_filing_index_retries_a_failed_feed_refresh_soon(monkeypatch):
     answers = iter([_feed(("6-K", "2026-12-08", "a")), RuntimeError("down"), _feed(("6-K", "2026-12-08", "a")), _feed(("6-K", "2026-12-08", "a"))])
     reads: list[int] = []

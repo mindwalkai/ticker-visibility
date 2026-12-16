@@ -29,6 +29,7 @@ log = logging.getLogger(__name__)
 
 INDEX_TTL_SECONDS = 1800
 FEED_RETRY_SECONDS = 60  # after a failed feed refresh the previous list is served and the next try comes soon
+NEVER = float("-inf")  # feed age that can never look fresh; 0.0 would, since monotonic time counts from boot
 DEFAULT_LIMIT = 10
 MAX_LIMIT = 400  # five years of a foreign private issuer's filings fit comfortably
 SYNC_DESCRIBE_MAX = 2  # a request reads this many new filings itself; more are read in the background
@@ -390,7 +391,7 @@ class FilingIndexCache:
         self._lock = threading.Lock()
         self._known: dict[str, dict[str, Any]] = self._load_store()
         self._feed: list[dict[str, str]] | None = None
-        self._feed_at = 0.0
+        self._feed_at = NEVER
         self._generation = 0  # bumped by invalidate(); a fetch that started before the bump does not count as fresh
         self._crawling = False
 
@@ -405,7 +406,7 @@ class FilingIndexCache:
     def invalidate(self) -> None:
         """Forget the feed's age so the next call reads the filing list again (a new filing was noticed)."""
         with self._lock:
-            self._feed_at = 0.0
+            self._feed_at = NEVER
             self._generation += 1
 
     def get(self, limit: int = DEFAULT_LIMIT, form: str | None = None) -> list[dict[str, Any]]:
