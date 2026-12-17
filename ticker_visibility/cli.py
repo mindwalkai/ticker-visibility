@@ -275,8 +275,10 @@ def digest(
     week_ending: str = typer.Option(None, help="Last day of the week to report (YYYY-MM-DD); default yesterday"),
     metrics_url: str = typer.Option("https://agent.mindwalkai.com/metrics.json", envvar="TV_METRICS_URL", help="The server's counters endpoint"),
     offline: bool = typer.Option(False, help="Build the digest from the local logs only; no network calls"),
+    ga4_key_file: Path = typer.Option(None, envvar="TV_GA4_KEY_FILE", help="Service account JSON key with Viewer access to the GA4 property; never printed"),
+    ga4_property: str = typer.Option(None, envvar="TV_GA4_PROPERTY", help="Numeric GA4 property id of the investor site"),
 ) -> None:
-    """Write the weekly digest: server traffic, assistants, distribution counters, the tape, week over week."""
+    """Write the weekly digest: server traffic, assistants, distribution counters, the investor site, the tape, week over week."""
     from datetime import UTC, date, datetime, timedelta
 
     from ticker_visibility.digest import write_digest
@@ -285,7 +287,7 @@ def digest(
     metrics_dir = metrics_dir or DEFAULT_OUT / "metrics"
     end = date.fromisoformat(week_ending) if week_ending else datetime.now(UTC).date() - timedelta(days=1)
     out = out or metrics_dir / f"{p.ticker}-weekly-{end.isoformat()}.md"
-    path, summary = write_digest(p, metrics_dir, out, end, metrics_url=metrics_url, offline=offline)
+    path, summary = write_digest(p, metrics_dir, out, end, metrics_url=metrics_url, offline=offline, ga4_key_file=ga4_key_file, ga4_property=ga4_property)
     console.print(f"wrote {path}: {summary}", markup=False, highlight=False)
 
 

@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx
 
+from ticker_visibility.ga4 import KEY_FILE_ENV, PROPERTY_ENV, GA4Error, fetch_site_traffic
 from ticker_visibility.metrics import fetch_metrics
 
 USER_AGENT = "ticker-visibility/0.1 (https://www.mindwalkai.com)"
@@ -324,6 +325,28 @@ def _distribution_section(distribution: dict | None) -> list[str]:
     ]
 
 
+def _site_section(site: dict | None, offline: bool) -> list[str]:
+    """ir.mindwalkai.com from GA4: None means not configured, an "error" key means the read failed."""
+    lines = ["## Investor site", ""]
+    if offline:
+        return [*lines, "not fetched", ""]
+    if site is None:
+        return [*lines, f"not configured (set {KEY_FILE_ENV} and {PROPERTY_ENV})", ""]
+    if "error" in site:
+        return [*lines, f"unavailable: {site['error']}", ""]
+    this, last = site["this_week"], site["last_week"]
+    return [
+        *lines,
+        f"- Sessions: {_compare(this['sessions'], last['sessions'])}",
+        f"- Users: {_compare(this['users'], last['users'])}",
+        f"- Page views: {_compare(this['views'], last['views'])}",
+        f"- Sessions referred by AI assistants: {_compare(this['ai_sessions'], last['ai_sessions'])}",
+        *[f"  - {name}: {count:,}" for name, count in this["ai_sources"]],
+        f"- Sessions in Google's own AI Assistant channel: {_compare(this['ai_channel_sessions'], last['ai_channel_sessions'])}",
+        "",
+    ]
+
+
 def _market_section(this: dict, tape: dict, offexchange: dict | None) -> list[str]:
     lines = ["## Market and tape", ""]
     heavy = this["max_volume_day"]
@@ -366,6 +389,8 @@ def render_digest(
     probe: dict,
     distribution: dict | None,
     live: dict | None,
+    site: dict | None = None,
+    offline: bool = False,
 ) -> str:
     start, _ = week_window(week_ending)
     lines = [
@@ -379,12 +404,32 @@ def render_digest(
         lines += [f"Live counters were reachable when this digest was written ({len(live)} fields).", ""]
     lines += _assistants_section(probe)
     lines += _distribution_section(distribution)
+    lines += _site_section(site, offline)
     lines += _market_section(this_week, tape, offexchange)
     lines += ["## Notes", "", *([f"- {note}" for note in this_week["notes"]] or [f"- {NO_DATA}"]), ""]
     return _clean("\n".join(lines))
 
 
-def write_digest(profile, metrics_dir: Path, out: Path, week_ending: date, metrics_url: str, offline: bool) -> tuple[Path, str]:
+def read_site_traffic(key_file: Path | None, property_id: str | None, week_ending: date) -> dict | None:
+    """The GA4 read for the digest: None when not configured, {"error": ...} when it failed."""
+    if not key_file or not property_id:
+        return None
+    try:
+        return fetch_site_traffic(Path(key_file), property_id, week_ending)
+    except GA4Error as exc:
+        return {"error": str(exc)}
+
+
+def write_digest(
+    profile,
+    metrics_dir: Path,
+    out: Path,
+    week_ending: date,
+    metrics_url: str,
+    offline: bool,
+    ga4_key_file: Path | None = None,
+    ga4_property: str | None = None,
+) -> tuple[Path, str]:
     metrics_dir = Path(metrics_dir)
     t = profile.ticker
     daily = read_csv_rows(metrics_dir / f"{t}-daily.csv")
@@ -397,17 +442,20 @@ def write_digest(profile, metrics_dir: Path, out: Path, week_ending: date, metri
     probe = summarize_probe(probe_rows, *window)
     distribution = None if offline else fetch_distribution(PACKAGES, HF_DATASET, GITHUB_REPO)
     live = None if offline else fetch_live_metrics(metrics_url)
-    text = render_digest(
-        profile, week_ending, this_week, last_week, summarize_tape(tape_rows, *window), summarize_weekly_offexchange(weekly), probe, distribution, live
-    )
+    site = None if offline else read_site_traffic(ga4_key_file, ga4_property, week_ending)
+    tape = summarize_tape(tape_rows, *window)
+    text = render_digest(profile, week_ending, this_week, last_week, tape, summarize_weekly_offexchange(weekly), probe, distribution, live, site, offline)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
-    return out, _summary_line(this_week, last_week, probe)
+    return out, _summary_line(this_week, last_week, probe, site)
 
 
-def _summary_line(this: dict, last: dict, probe: dict) -> str:
+def _summary_line(this: dict, last: dict, probe: dict, site: dict | None = None) -> str:
     change = _change(this["mcp_requests"], last["mcp_requests"])
     requests = f"requests {this['mcp_requests']:,}" + (f" ({change:+.0f}%)" if change is not None else "")
     assistants = f"probe {len(probe['assistants'])} assistants" if probe else "no probe run"
-    return f"{requests}, tool calls {this['mcp_tool_calls']:,}, {assistants}, avg volume {_n(this['avg_volume'])}"
+    line = f"{requests}, tool calls {this['mcp_tool_calls']:,}, {assistants}, avg volume {_n(this['avg_volume'])}"
+    if site and "this_week" in site:
+        line += f", site sessions {site['this_week']['sessions']:,}"
+    return line

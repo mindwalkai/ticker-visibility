@@ -361,3 +361,53 @@ def test_num_rejects_non_finite_and_junk(value):
 
 def test_num_accepts_numbers():
     assert d._num(" 12.5 ") == 12.5
+
+
+def _site() -> dict:
+    return {
+        "this_week": {"sessions": 700, "users": 500, "views": 2100, "ai_sessions": 15, "ai_sources": [("chatgpt.com", 12), ("perplexity.ai", 3)], "ai_channel_sessions": 14},
+        "last_week": {"sessions": 350, "users": 300, "views": 1000, "ai_sessions": 4, "ai_sources": [("chatgpt.com", 4)], "ai_channel_sessions": 5},
+    }
+
+
+def test_render_digest_site_section():
+    empty = d.summarize_daily([], *d.week_window(END))
+    tape = d.summarize_tape([], *d.week_window(END))
+    text = d.render_digest(PROFILE, END, empty, empty, tape, None, {}, None, None, site=_site())
+    assert "## Investor site" in text
+    assert "- Sessions: 700 (last week 350, +100%)" in text
+    assert "- Users: 500 (last week 300, +67%)" in text
+    assert "- Page views: 2,100 (last week 1,000, +110%)" in text
+    assert "- Sessions referred by AI assistants: 15 (last week 4, +275%)" in text
+    assert "  - chatgpt.com: 12" in text and "  - perplexity.ai: 3" in text
+    assert "- Sessions in Google's own AI Assistant channel: 14 (last week 5, +180%)" in text
+    unset = d.render_digest(PROFILE, END, empty, empty, tape, None, {}, None, None)
+    assert "not configured" in unset
+    failed = d.render_digest(PROFILE, END, empty, empty, tape, None, {}, None, None, site={"error": "token request failed with HTTP 401"})
+    assert "unavailable: token request failed with HTTP 401" in failed
+
+
+def test_write_digest_reads_the_site_when_configured(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(d, "fetch_site_traffic", lambda key_file, prop, end: calls.append((key_file, prop, end)) or _site())
+    monkeypatch.setattr(d, "fetch_distribution", lambda *a, **k: None)
+    monkeypatch.setattr(d, "fetch_live_metrics", lambda *a, **k: None)
+    m = _fixture_dir(tmp_path)
+    path, summary = d.write_digest(PROFILE, m, tmp_path / "o.md", END, metrics_url="http://x", offline=False, ga4_key_file=tmp_path / "k.json", ga4_property="42")
+    assert calls == [(tmp_path / "k.json", "42", END)]
+    assert "- Sessions: 700 (last week 350, +100%)" in path.read_text(encoding="utf-8")
+    assert "site sessions 700" in summary
+
+
+def test_write_digest_site_errors_and_offline(tmp_path, monkeypatch):
+    from ticker_visibility.ga4 import GA4Error
+
+    monkeypatch.setattr(d, "fetch_site_traffic", lambda *a: (_ for _ in ()).throw(GA4Error("key file not found: k.json")))
+    monkeypatch.setattr(d, "fetch_distribution", lambda *a, **k: None)
+    monkeypatch.setattr(d, "fetch_live_metrics", lambda *a, **k: None)
+    m = _fixture_dir(tmp_path)
+    path, _ = d.write_digest(PROFILE, m, tmp_path / "o.md", END, metrics_url="http://x", offline=False, ga4_key_file=tmp_path / "k.json", ga4_property="42")
+    assert "unavailable: key file not found: k.json" in path.read_text(encoding="utf-8")
+    monkeypatch.setattr(d, "fetch_site_traffic", lambda *a: (_ for _ in ()).throw(AssertionError("network")))
+    path, _ = d.write_digest(PROFILE, m, tmp_path / "o2.md", END, metrics_url="http://x", offline=True, ga4_key_file=tmp_path / "k.json", ga4_property="42")
+    assert "not fetched" in path.read_text(encoding="utf-8").split("## Investor site")[1].split("##")[0]
