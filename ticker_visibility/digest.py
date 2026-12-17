@@ -418,6 +418,8 @@ def read_site_traffic(key_file: Path | None, property_id: str | None, week_endin
         return fetch_site_traffic(Path(key_file), property_id, week_ending)
     except GA4Error as exc:
         return {"error": str(exc)}
+    except KeyError, TypeError, AttributeError, ValueError:
+        return {"error": "unexpected GA4 response"}
 
 
 def write_digest(

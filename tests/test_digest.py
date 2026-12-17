@@ -365,7 +365,14 @@ def test_num_accepts_numbers():
 
 def _site() -> dict:
     return {
-        "this_week": {"sessions": 700, "users": 500, "views": 2100, "ai_sessions": 15, "ai_sources": [("chatgpt.com", 12), ("perplexity.ai", 3)], "ai_channel_sessions": 14},
+        "this_week": {
+            "sessions": 700,
+            "users": 500,
+            "views": 2100,
+            "ai_sessions": 15,
+            "ai_sources": [("chatgpt.com", 12), ("perplexity.ai", 3)],
+            "ai_channel_sessions": 14,
+        },
         "last_week": {"sessions": 350, "users": 300, "views": 1000, "ai_sessions": 4, "ai_sources": [("chatgpt.com", 4)], "ai_channel_sessions": 5},
     }
 
@@ -393,7 +400,9 @@ def test_write_digest_reads_the_site_when_configured(tmp_path, monkeypatch):
     monkeypatch.setattr(d, "fetch_distribution", lambda *a, **k: None)
     monkeypatch.setattr(d, "fetch_live_metrics", lambda *a, **k: None)
     m = _fixture_dir(tmp_path)
-    path, summary = d.write_digest(PROFILE, m, tmp_path / "o.md", END, metrics_url="http://x", offline=False, ga4_key_file=tmp_path / "k.json", ga4_property="42")
+    path, summary = d.write_digest(
+        PROFILE, m, tmp_path / "o.md", END, metrics_url="http://x", offline=False, ga4_key_file=tmp_path / "k.json", ga4_property="42"
+    )
     assert calls == [(tmp_path / "k.json", "42", END)]
     assert "- Sessions: 700 (last week 350, +100%)" in path.read_text(encoding="utf-8")
     assert "site sessions 700" in summary
@@ -411,3 +420,9 @@ def test_write_digest_site_errors_and_offline(tmp_path, monkeypatch):
     monkeypatch.setattr(d, "fetch_site_traffic", lambda *a: (_ for _ in ()).throw(AssertionError("network")))
     path, _ = d.write_digest(PROFILE, m, tmp_path / "o2.md", END, metrics_url="http://x", offline=True, ga4_key_file=tmp_path / "k.json", ga4_property="42")
     assert "not fetched" in path.read_text(encoding="utf-8").split("## Investor site")[1].split("##")[0]
+
+
+def test_read_site_traffic_turns_unexpected_shapes_into_a_line(monkeypatch):
+    monkeypatch.setattr(d, "fetch_site_traffic", lambda *a: (_ for _ in ()).throw(AttributeError("'str' object has no attribute 'get'")))
+    assert d.read_site_traffic(Path("k.json"), "1", END) == {"error": "unexpected GA4 response"}
+    assert d.read_site_traffic(None, "1", END) is None

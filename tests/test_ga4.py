@@ -133,7 +133,10 @@ def test_fetch_site_traffic_reads_both_weeks(key_file):
     body = json.loads(report_req.content)
     assert len(body["requests"]) == 3
     ranges = body["requests"][0]["dateRanges"]
-    assert ranges == [{"startDate": "2026-12-10", "endDate": "2026-12-16", "name": "this"}, {"startDate": "2026-12-03", "endDate": "2026-12-09", "name": "last"}]
+    assert ranges == [
+        {"startDate": "2026-12-10", "endDate": "2026-12-16", "name": "this"},
+        {"startDate": "2026-12-03", "endDate": "2026-12-09", "name": "last"},
+    ]
     assert body["requests"][1]["dimensionFilter"]["filter"]["stringFilter"]["value"] == ga4.AI_SOURCE_REGEX
 
 
@@ -157,3 +160,35 @@ def test_fetch_site_traffic_errors_never_carry_the_key(key_file):
 def test_fetch_site_traffic_rejects_a_bad_property_id(key_file):
     with pytest.raises(ga4.GA4Error, match="property id"):
         ga4.fetch_site_traffic(key_file, "properties/../x", END, transport=httpx.MockTransport(_Server()), now=NOW)
+
+
+def test_load_key_rejects_a_non_https_token_uri(tmp_path):
+    bad = tmp_path / "k.json"
+    bad.write_text(json.dumps({"client_email": "x", "private_key": "secret-material", "token_uri": "http://oauth2.example/token"}), encoding="utf-8")
+    with pytest.raises(ga4.GA4Error) as info:
+        ga4.load_key(bad)
+    assert "not https" in str(info.value) and "secret-material" not in str(info.value)
+
+
+def test_assertion_rejects_unparseable_and_non_rsa_keys():
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    base = {"client_email": "x", "token_uri": "https://oauth2.example/token"}
+    with pytest.raises(ga4.GA4Error, match="could not be parsed"):
+        ga4.assertion({**base, "private_key": "-----BEGIN PRIVATE KEY-----\nnope\n-----END PRIVATE KEY-----\n"}, NOW)
+    pem = ed25519.Ed25519PrivateKey.generate().private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    with pytest.raises(ga4.GA4Error, match="not an RSA key"):
+        ga4.assertion({**base, "private_key": pem.decode()}, NOW)
+
+
+def test_fetch_site_traffic_rejects_unicode_digits_in_the_property_id(key_file):
+    with pytest.raises(ga4.GA4Error, match="property id"):
+        ga4.fetch_site_traffic(key_file, "\u0661\u0662\u0663", END, transport=httpx.MockTransport(_Server()), now=NOW)
+
+
+def test_bad_token_uri_becomes_a_ga4_error(tmp_path, rsa_key):
+    pem = rsa_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+    path = tmp_path / "k.json"
+    path.write_text(json.dumps({"client_email": "x", "private_key": pem, "token_uri": "https://[bad]/token"}), encoding="utf-8")
+    with pytest.raises(ga4.GA4Error, match="token unreachable"):
+        ga4.fetch_site_traffic(path, "1", END, transport=httpx.MockTransport(_Server()), now=NOW)

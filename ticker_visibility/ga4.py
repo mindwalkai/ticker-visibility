@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
 DATA_API = "https://analyticsdata.googleapis.com/v1beta"
@@ -27,7 +28,7 @@ TOKEN_LIFETIME = 3600
 HTTP_TIMEOUT = 30
 KEY_FIELDS = ("client_email", "private_key", "token_uri")
 THIS, LAST = "this", "last"
-_PROPERTY_ID = re.compile(r"^\d{1,20}$")
+_PROPERTY_ID = re.compile(r"^[0-9]{1,20}$")
 
 
 class GA4Error(Exception):
@@ -46,6 +47,8 @@ def load_key(path: Path) -> dict[str, str]:
     if not isinstance(data, dict) or any(not isinstance(data.get(f), str) or not data[f] for f in KEY_FIELDS):
         missing = [f for f in KEY_FIELDS if not isinstance(data, dict) or not data.get(f)]
         raise GA4Error(f"key file {path} lacks {', '.join(missing)}")
+    if not data["token_uri"].startswith("https://"):
+        raise GA4Error(f"key file {path} has a token_uri that is not https")
     return {f: data[f] for f in KEY_FIELDS}
 
 
@@ -61,8 +64,10 @@ def assertion(key: dict[str, str], now: datetime) -> str:
     signing_input = f"{header}.{_b64(json.dumps(claims, separators=(',', ':')).encode())}"
     try:
         private = serialization.load_pem_private_key(key["private_key"].encode(), password=None)
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, UnsupportedAlgorithm) as exc:
         raise GA4Error("the key file's private_key could not be parsed") from exc
+    if not isinstance(private, rsa.RSAPrivateKey):
+        raise GA4Error("the key file's private_key is not an RSA key")
     signature = private.sign(signing_input.encode(), padding.PKCS1v15(), hashes.SHA256())
     return f"{signing_input}.{_b64(signature)}"
 
@@ -70,7 +75,7 @@ def assertion(key: dict[str, str], now: datetime) -> str:
 def _post(client: httpx.Client, what: str, url: str, **kwargs: Any) -> Any:
     try:
         r = client.post(url, **kwargs)
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
         raise GA4Error(f"{what} unreachable: {type(exc).__name__}") from exc
     if r.status_code != 200:
         raise GA4Error(f"{what} request failed with HTTP {r.status_code}")
@@ -123,7 +128,7 @@ def _rows(report: Any) -> list[tuple[list[str], list[float]]]:
         for m in row.get("metricValues") or []:
             try:
                 metrics.append(float(m.get("value", 0)))
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 metrics.append(0.0)
         out.append((dims, metrics))
     return out
