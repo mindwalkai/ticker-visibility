@@ -54,6 +54,16 @@ with InvestorFacts() as api:
 
 To add the server to an assistant without writing code: https://www.mindwalkai.com/connect-your-assistant. The server is listed in the official MCP Registry as `com.mindwalkai/investor-facts`.
 
+One click in an editor:
+
+[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=mindwalk-investor-facts&config=eyJ1cmwiOiJodHRwczovL2FnZW50Lm1pbmR3YWxrYWkuY29tL21jcCJ9) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=mindwalk-investor-facts&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fagent.mindwalkai.com%2Fmcp%22%7D) [![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install_Server-24bfa5?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=mindwalk-investor-facts&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fagent.mindwalkai.com%2Fmcp%22%7D&quality=insiders)
+
+Or by hand, in Cursor's `mcp.json` or VS Code's `mcp.json` (`type: http`):
+
+```json
+{ "mcpServers": { "mindwalk-investor-facts": { "url": "https://agent.mindwalkai.com/mcp" } } }
+```
+
 ## The same data in other channels
 
 | Channel | Where | Source in this repository |
