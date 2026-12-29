@@ -18,6 +18,7 @@ from ticker_visibility.render.surfaces import (
     JSONLD_PATH,
     LLMS_TXT_PATH,
     MCP_PATH,
+    SERVER_CARD_PATH,
 )
 from ticker_visibility.server.filing_index import MAX_LIMIT
 from ticker_visibility.server.filing_text import TEXT_PREFIX
@@ -111,7 +112,12 @@ def render_openapi(profile: CompanyProfile, base_url: str) -> str:
             "contact": {"name": f"{profile.short_name} Investor Relations", "url": str(profile.ir_url)},
         },
         "servers": [{"url": root}],
-        "x-mcp": {"url": f"{root}{MCP_PATH}", "transport": "streamable-http", "agentCard": f"{root}{AGENT_CARD_PATH}"},
+        "x-mcp": {
+            "url": f"{root}{MCP_PATH}",
+            "transport": "streamable-http",
+            "serverCard": f"{root}{SERVER_CARD_PATH}",
+            "agentCard": f"{root}{AGENT_CARD_PATH}",
+        },
         "paths": {
             FACTS_JSON_PATH: {
                 "get": {

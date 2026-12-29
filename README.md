@@ -14,6 +14,8 @@ A listed company's facts, served by the company itself, in the formats that assi
 | `/filings/<accession>/<document>.md` | One filed document, word for word, converted to markdown with its EDGAR link | Anything that follows the index |
 | `/openapi.json` | OpenAPI 3.1 description of the JSON pages | Custom GPT Actions, Copilot plugins, Gemini function declarations |
 | `/.well-known/agent-card.json`, `/a2a` | A2A agent card and JSON-RPC endpoint | A2A agents and registries |
+| `/mcp/server-card`, `/.well-known/ai-catalog.json` | MCP server card (SEP-2127) and the AI Catalog that indexes it with the agent card and the documents | Server-card clients, PulseMCP and other directories |
+| `/.well-known/security.txt` | RFC 9116 security contact | Security researchers |
 | `/llms.txt`, `/llms-full.txt` | The facts, the filing index and the newest documents in one file | LLM crawlers |
 | `/dataset.jsonld`, `/dataset` | schema.org Dataset and WebAPI markup for the corpus | Dataset search engines |
 | `/sitemap.xml`, `/robots.txt` | Every page, with AI crawlers named and allowed | Search engines |
@@ -86,7 +88,7 @@ uv run tv probe-log chatgpt 3 answer.txt --source https://...                # g
 |---|---|---|
 | Canonical profile | `company/<ticker>.yaml` | The one place facts live. `citations` ties each fact to the filing it comes from; `history` lists dated corporate events with sources; `needs_confirmation` lists fields still sourced from third parties. |
 | Server | `ticker_visibility/server/` | The MCP server and HTTP pages: EDGAR reads with caching, the five-year filing index with each exhibit classified, HTML-to-markdown conversion of filed documents, XBRL instance reading, search and fetch, A2A, discovery files, request counters, IndexNow submission. |
-| Render | `ticker_visibility/render/` | Pure functions from profile to `facts.json`, `facts.md`, `llms.txt`, `organization.jsonld`, agent card, ARD, AI catalog, boilerplate. |
+| Render | `ticker_visibility/render/` | Pure functions from profile to `facts.json`, `facts.md`, `llms.txt`, `organization.jsonld`, agent card, server card, ARD, AI Catalog, security.txt, boilerplate. |
 | Audit | `ticker_visibility/audit/` | Fetches public data pages and scores identity consistency, profile completeness, reporting cadence and broker flags. |
 | Probe | `ticker_visibility/probe/` | Runs retail-style prompts through an assistant with web search and grades each answer against the profile. |
 | Metrics and tape | `ticker_visibility/metrics.py`, `tape.py` | Daily CSV rows: server request counters, probe visibility, consolidated and off-exchange volume from FINRA public files. |

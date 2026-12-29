@@ -7,9 +7,12 @@ site-relative paths to file contents, ready to be written to a static host next 
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime, time, timedelta
+from urllib.parse import urlparse
 
-from ticker_visibility.model import CapitalStructure, CompanyProfile, DataCorrection, Product, RegistrationStatement
+from mcp_types.version import SUPPORTED_PROTOCOL_VERSIONS
+
+from ticker_visibility.model import CapitalStructure, CompanyProfile, Contact, DataCorrection, Product, RegistrationStatement
 
 ARD_VERSION = "0.9"
 A2A_PROTOCOL_VERSION = "1.0"
@@ -20,6 +23,16 @@ FILINGS_JSON_PATH = "/filings.json"
 FILINGS_HISTORY_YEARS = 5  # how far back the filing index and the filed texts go
 ARD_PATH = "/.well-known/ard.json"
 AI_CATALOG_PATH = "/.well-known/ai-catalog.json"
+AI_CATALOG_SPEC_VERSION = "0.9"
+SERVER_CARD_PATH = "/mcp/server-card"  # SEP-2127 recommends the card next to the streamable HTTP endpoint it describes
+SERVER_CARD_MIME = "application/mcp-server-card+json"
+SERVER_CARD_SCHEMA = "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json"
+SERVER_VERSION = "0.1.0"  # the server's own version, shared by the agent card and the server card
+REPOSITORY_URL = "https://github.com/mindwalkai/ticker-visibility"
+ICON_PATH = "/apple-touch-icon.png"  # shipped by the server package; 180 by 180 PNG
+SECURITY_TXT_PATH = "/.well-known/security.txt"
+SECURITY_TXT_ALIAS = "/security.txt"
+SECURITY_TXT_DAYS = 180  # RFC 9116 wants Expires less than a year ahead; the server re-renders the file on every read
 LLMS_TXT_PATH = "/llms.txt"
 FACTS_JSON_PATH = "/facts.json"
 FACTS_MD_PATH = "/facts.md"
@@ -29,6 +42,24 @@ BOILERPLATE_PATH = "/boilerplate.txt"
 
 def _url(base_url: str, path: str) -> str:
     return base_url.rstrip("/") + path
+
+
+def publisher_host(profile: CompanyProfile) -> str:
+    """The company's web host without ``www.``; the publisher segment of every ``urn:air`` identifier."""
+    return (urlparse(str(profile.website)).hostname or "").removeprefix("www.")
+
+
+def server_name(profile: CompanyProfile) -> str:
+    """Reverse-DNS server name for the server card: ``com.example/investor-facts``."""
+    return ".".join(reversed(publisher_host(profile).split("."))) + "/investor-facts"
+
+
+def security_contact(profile: CompanyProfile) -> Contact | None:
+    """Who security.txt names: the investor relations contact, or nothing (press and sales mailboxes are not security contacts)."""
+    for contact in profile.contacts:
+        if "investor" in contact.role.lower() and contact.email.strip() == contact.email and not any(c.isspace() for c in contact.email):
+            return contact
+    return None
 
 
 def _agent_links(profile: CompanyProfile, agent_base: str) -> dict[str, str]:
@@ -297,6 +328,7 @@ def render_facts_markdown(profile: CompanyProfile, base_url: str, today: date | 
     if agents:
         lines += [
             f"- MCP server: {_url(agent_base, MCP_PATH)}",
+            f"- MCP server card: {_url(agent_base, SERVER_CARD_PATH)}",
             f"- A2A agent card: {_url(agent_base, AGENT_CARD_PATH)}",
             f"- Filings explained: {_url(agent_base, FILINGS_MD_PATH)}",
         ]
@@ -389,6 +421,7 @@ def render_llms_txt(profile: CompanyProfile, base_url: str, agents: bool = True,
             f"- [MCP server]({_url(agent_base, MCP_PATH)}): tools for facts, filings, events and questions",
             f"- [Filings explained]({_url(agent_base, FILINGS_MD_PATH)}): {FILINGS_HISTORY_YEARS} years of SEC filings, each exhibit identified in "
             "plain language, with press releases, letters, financial statements and MD&A served in full as filed",
+            f"- [MCP server card]({_url(agent_base, SERVER_CARD_PATH)})",
             f"- [A2A agent card]({_url(agent_base, AGENT_CARD_PATH)})",
         ]
         + (
@@ -488,7 +521,7 @@ def render_agent_card(profile: CompanyProfile, base_url: str) -> str:
         ),
         "url": _url(base_url, "/a2a"),
         "preferredTransport": "JSONRPC",
-        "version": "0.1.0",
+        "version": SERVER_VERSION,
         "provider": {"organization": profile.legal_name, "url": str(profile.website)},
         "documentationUrl": _url(base_url, FACTS_MD_PATH),
         "capabilities": {"streaming": False, "pushNotifications": False},
@@ -591,24 +624,83 @@ def render_ard(profile: CompanyProfile, base_url: str, ask: bool = False) -> str
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
-def render_ai_catalog(profile: CompanyProfile, base_url: str) -> str:
-    """Predecessor AI Catalog manifest at /.well-known/ai-catalog.json (read by MCP server cards)."""
+SERVER_CARD_DESCRIPTION_MAX = 100  # the schema's limit; the card is a pointer, the ARD and llms.txt carry the detail
+
+
+def _card_description(profile: CompanyProfile) -> str:
+    tail = "public company facts from its own SEC filings. Read-only."
+    candidates = (
+        f"{profile.legal_name} ({profile.listing.exchange_display}: {profile.ticker}): {tail}",
+        f"{profile.short_name} ({profile.ticker}): {tail}",
+        f"{profile.ticker}: {tail}",
+    )
+    return next(c for c in candidates if len(c) <= SERVER_CARD_DESCRIPTION_MAX)
+
+
+def render_server_card(profile: CompanyProfile, base_url: str) -> str:
+    """MCP server card (SEP-2127) at /mcp/server-card: what the server is and how to connect. Cards do not list tools."""
     data = {
-        "version": "0.1",
-        "name": f"{profile.legal_name} AI catalog",
-        "publisher": {"name": profile.legal_name, "url": str(profile.website)},
-        "servers": [
-            {
-                "name": f"{profile.short_name} Investor Facts MCP",
-                "description": "Public company facts, filings, events and FAQ.",
-                "url": _url(base_url, MCP_PATH),
-                "transport": "streamable-http",
-            }
-        ],
-        "agents": [{"name": f"{profile.short_name} Investor Facts agent", "card": _url(base_url, AGENT_CARD_PATH)}],
-        "documents": [r for r in _resources(profile, base_url) if r["type"] == "document"],
+        "$schema": SERVER_CARD_SCHEMA,
+        "name": server_name(profile),
+        "title": f"{profile.short_name} Investor Facts",
+        "version": SERVER_VERSION,
+        "description": _card_description(profile),
+        "websiteUrl": str(profile.connect_url or profile.ir_url),
+        "icons": [{"src": _url(base_url, ICON_PATH), "mimeType": "image/png", "sizes": ["180x180"]}],
+        "repository": {"url": REPOSITORY_URL, "source": "github"},
+        "remotes": [{"type": "streamable-http", "url": _url(base_url, MCP_PATH), "supportedProtocolVersions": list(SUPPORTED_PROTOCOL_VERSIONS)}],
     }
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def render_ai_catalog(profile: CompanyProfile, base_url: str) -> str:
+    """AI Catalog (specVersion 0.9) at /.well-known/ai-catalog.json: the domain's index of cards and documents.
+
+    Each entry names the card or document by its ``urn:air`` identifier and media type; readers fetch the artifact itself
+    from ``url``. Server-card clients and the PulseMCP indexer read this file.
+    """
+    host = publisher_host(profile)
+    documents = [r for r in _resources(profile, base_url) if r["type"] == "document"]
+    data = {
+        "specVersion": AI_CATALOG_SPEC_VERSION,
+        "host": {
+            "displayName": profile.legal_name,
+            "identifier": host,
+            "documentationUrl": _url(base_url, FACTS_MD_PATH),
+            "logoUrl": _url(base_url, ICON_PATH),
+        },
+        "entries": [
+            {"identifier": f"urn:air:{host}:mcp:investor-facts", "type": SERVER_CARD_MIME, "url": _url(base_url, SERVER_CARD_PATH)},
+            {"identifier": f"urn:air:{host}:a2a:investor-facts", "type": "application/a2a-agent-card+json", "url": _url(base_url, AGENT_CARD_PATH)},
+            *(
+                {
+                    "identifier": f"urn:air:{host}:document:{r['id']}",
+                    "displayName": r["name"],
+                    "description": r["description"],
+                    "type": r["mediaType"],
+                    "url": r["url"],
+                }
+                for r in documents
+            ),
+        ],
+    }
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def render_security_txt(profile: CompanyProfile, base_url: str, today: date | None = None) -> str | None:
+    """RFC 9116 security.txt: where to report a problem with this host, expiring well inside a year. None without a contact."""
+    contact = security_contact(profile)
+    if contact is None:
+        return None
+    # Rendered on every read, so Expires rolls forward with the host; it marks a copy stale once the host stops serving it.
+    expires = datetime.combine((today or date.today()) + timedelta(days=SECURITY_TXT_DAYS), time.min, tzinfo=UTC)
+    lines = [
+        f"# {profile.legal_name}: security contact for this host and for the facts it publishes.",
+        f"Contact: mailto:{contact.email}",
+        f"Expires: {expires.isoformat().replace('+00:00', 'Z')}",
+        f"Canonical: {_url(base_url, SECURITY_TXT_PATH)}",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def render_all(
@@ -639,5 +731,9 @@ def render_all(
             AGENT_CARD_PATH: render_agent_card(profile, agent_base),
             ARD_PATH: render_ard(profile, agent_base, ask),
             AI_CATALOG_PATH: render_ai_catalog(profile, agent_base),
+            SERVER_CARD_PATH: render_server_card(profile, agent_base),
         }
+        security = render_security_txt(profile, agent_base, today)
+        if security is not None:
+            surfaces[SECURITY_TXT_PATH] = security
     return surfaces

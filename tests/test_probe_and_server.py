@@ -200,6 +200,8 @@ def _http_client():
     [
         ("/.well-known/ard.json", "application/json"),
         ("/.well-known/ai-catalog.json", "application/json"),
+        ("/mcp/server-card", "application/mcp-server-card+json"),
+        ("/.well-known/security.txt", "text/plain; charset=utf-8"),
         ("/facts.json", "application/json"),
         ("/facts.md", "text/markdown; charset=utf-8"),
         ("/llms.txt", "text/plain; charset=utf-8"),

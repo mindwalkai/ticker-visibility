@@ -43,7 +43,12 @@ from ticker_visibility.render.surfaces import (
     JSONLD_PATH,
     LLMS_TXT_PATH,
     MCP_PATH,
+    SECURITY_TXT_ALIAS,
+    SECURITY_TXT_PATH,
+    SERVER_CARD_MIME,
+    SERVER_CARD_PATH,
     render_all,
+    security_contact,
 )
 from ticker_visibility.server import a2a, card_signing, discovery, edgar_data, filing_events, filing_text, fx, indexnow, watch, xbrl_instance
 from ticker_visibility.server.filing_index import DEFAULT_LIMIT as INDEX_DEFAULT_LIMIT
@@ -190,7 +195,9 @@ HTTP_SURFACES: dict[str, str] = {
     AGENT_CARD_PATH: "application/json",
     ARD_PATH: "application/json",
     AI_CATALOG_PATH: "application/json",
+    SERVER_CARD_PATH: SERVER_CARD_MIME,
 }
+SECURITY_TXT_MIME = "text/plain; charset=utf-8"
 PUBLIC_HEADERS = {"Cache-Control": f"public, max-age={HTTP_CACHE_SECONDS}", "Access-Control-Allow-Origin": "*"}
 
 
@@ -744,6 +751,9 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
     for path, mime in HTTP_SURFACES.items():
         _register_http_surface(server, path, mime, served, counters)
     _register_http_surface(server, AGENT_JSON_ALIAS, "application/json", lambda: {AGENT_JSON_ALIAS: served()[AGENT_CARD_PATH]}, counters)
+    if security_contact(profile) is not None:  # RFC 9116 names both locations; the root copy is for clients that never look under /.well-known/
+        _register_http_surface(server, SECURITY_TXT_PATH, SECURITY_TXT_MIME, served, counters)
+        _register_http_surface(server, SECURITY_TXT_ALIAS, SECURITY_TXT_MIME, lambda: {SECURITY_TXT_ALIAS: served()[SECURITY_TXT_PATH]}, counters)
     _register_jwks(server, signer, counters)
     skills = a2a.Skills(
         describe=describe,
@@ -936,6 +946,7 @@ def _register_http_extras(
             "Public company facts only. No investment advice.",
             "",
             f"MCP server (streamable HTTP): {root}{MCP_PATH}",
+            f"MCP server card: {root}{SERVER_CARD_PATH}",
             f"Agent card: {root}{AGENT_CARD_PATH}",
             f"Resource manifest: {root}{ARD_PATH}",
             f"AI catalog: {root}{AI_CATALOG_PATH}",

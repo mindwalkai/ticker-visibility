@@ -31,6 +31,8 @@ def test_renders_every_expected_path(surfaces):
         "/.well-known/agent-card.json",
         "/.well-known/ard.json",
         "/.well-known/ai-catalog.json",
+        "/mcp/server-card",
+        "/.well-known/security.txt",
         "/boilerplate.txt",
     }
 
@@ -163,8 +165,15 @@ def test_discovery_files_are_self_contained_on_the_agent_host(profile):
         f"{AGENT}/.well-known/agent-card.json",
         f"{AGENT}/filings.md",
     }
-    assert catalog["servers"][0]["url"] == f"{AGENT}/mcp"
-    assert catalog["documents"][0]["url"] == f"{AGENT}/facts.json"
+    assert {e["url"] for e in catalog["entries"]} == {
+        f"{AGENT}/mcp/server-card",
+        f"{AGENT}/.well-known/agent-card.json",
+        f"{AGENT}/facts.json",
+        f"{AGENT}/facts.md",
+        f"{AGENT}/filings.md",
+    }
+    assert json.loads(split["/mcp/server-card"])["remotes"][0]["url"] == f"{AGENT}/mcp"
+    assert f"Canonical: {AGENT}/.well-known/security.txt" in split["/.well-known/security.txt"]
 
 
 def test_agent_base_url_defaults_to_base_url(profile):
