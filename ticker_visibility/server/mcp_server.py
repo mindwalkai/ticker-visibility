@@ -16,14 +16,14 @@ from collections import deque
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any, TypedDict
 
 import anthropic
 import httpx
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from pydantic import Field
+from pydantic import ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse, Response
@@ -109,7 +109,57 @@ AGENT_JSON_ALIAS = "/.well-known/agent.json"  # the older A2A card location some
 # Pre-Q2 gate: share structure, registrations, corrections and the USD view stay off until the environment releases them.
 GATE_ENV = "PRE_Q2_GATE"
 GATED_TOOLS = ("capital_structure", "registration_statements", "data_corrections")
+DATED_KEYS = frozenset({"as_of", "date", "filed", "period_end", "effective_date", "filing_date"})
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FILINGS_PAGE_LIMIT = INDEX_MAX_LIMIT  # the pages show the whole window by default
+
+
+class Dated(TypedDict):
+    """Every tool result: as_of says when the facts were true, the rest is the tool's own document."""
+
+    __pydantic_config__ = ConfigDict(extra="allow")
+    as_of: str
+
+
+def _is_date(text: str) -> bool:
+    if not _ISO_DATE.match(text):
+        return False
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
+def latest_date(value: Any, today: date) -> str | None:
+    """The newest ISO date stored under a dating key anywhere in value, ignoring dates after today (expiries, scheduled events)."""
+    limit = today.isoformat()
+    found: list[str] = []
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            for key, inner in item.items():
+                if key in DATED_KEYS and isinstance(inner, str) and _is_date(inner) and inner <= limit:
+                    found.append(inner)
+                else:
+                    stack.append(inner)
+        elif isinstance(item, list):
+            stack.extend(item)
+    return max(found, default=None)
+
+
+def stamped(payload: dict | list, as_of: str) -> Dated:
+    """The tool result with as_of first; a list goes under result, the key structured clients already received for list tools."""
+    if isinstance(payload, list):
+        return {"as_of": as_of, "result": payload}
+    return {"as_of": as_of, **{key: value for key, value in payload.items() if key != "as_of"}}
+
+
+def dated(description: str, meaning: str, listed: bool = False) -> str:
+    """A tool description with the as_of sentence every tool carries; list tools also say where the list sits."""
+    where = " The list itself is under result." if listed else ""
+    return f"{description} The result's as_of field is {meaning}.{where}"
 
 
 def read_only(title: str) -> ToolAnnotations:
@@ -362,6 +412,17 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
     def surfaces() -> dict[str, str]:
         return render_all(live_profile(), base_url, today=date.today(), ask=ask_on)
 
+    def dated_list(rows: list[dict]) -> Dated:
+        """A list result stamped with the newest date it carries, or today when nothing in it is dated."""
+        today = date.today()
+        return stamped(rows, latest_date(rows, today) or today.isoformat())
+
+    def faq_rows() -> list[dict]:
+        return [f.model_dump() for f in profile.faq]
+
+    def events_now() -> list[dict]:
+        return [e.model_dump(mode="json") for e in live_profile().upcoming_events(date.today())]
+
     server = MCPServer(
         name=f"{profile.short_name} Investor Facts",
         instructions=_instructions(profile, gate, ask_on),
@@ -372,69 +433,80 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
 
     @server.tool(
         title="Describe the company",
-        description=(
+        description=dated(
             "Start here. One paragraph on what the company does, then its identity and listing facts: legal and former names, ticker and "
             "exchange, CIK, CUSIP, ISIN, FIGI and LEI, headquarters and incorporation, fiscal year end and reporting forms, sector, employees, "
             "executives, products and pipeline; identifier changes are listed with their dates. Returns one JSON document with a sources map "
-            "citing each fact to the filing it comes from. Takes no parameters; for a specific term use search, for figures use financials."
+            "citing each fact to the filing it comes from. Takes no parameters; for a specific term use search, for figures use financials.",
+            "the date of the newest source cited in the sources map",
         ),
         annotations=read_only("Describe the company"),
     )
-    def describe() -> dict:
-        return json.loads(surfaces()[FACTS_JSON_PATH])
+    def describe() -> Dated:
+        facts = json.loads(surfaces()[FACTS_JSON_PATH])
+        today = date.today()
+        return stamped(facts, latest_date(facts.get("sources"), today) or today.isoformat())
 
     @server.tool(
         title="Recent SEC filings",
-        description=(
+        description=dated(
             "Quick list of the newest SEC filings from EDGAR, newest first, refreshed every ten minutes: form type, filing date, "
             "accession number and the link to the filing's index page. Use it to see what was filed last or whether a new filing exists. "
-            "To learn what each filing contains use filing_index; to read a document's words use filing_text or fetch."
+            "To learn what each filing contains use filing_index; to read a document's words use filing_text or fetch.",
+            "the filing date of the newest filing listed",
+            listed=True,
         ),
         annotations=read_only("Recent SEC filings"),
     )
-    def recent_filings(limit: RecentLimit = 10) -> list[dict]:
-        return filings.get(limit)
+    def recent_filings(limit: RecentLimit = 10) -> Dated:
+        return dated_list(filings.get(limit))
 
     @server.tool(
         title="Upcoming events",
-        description=(
+        description=dated(
             "Future events the company itself has confirmed: results dates and calls read from the filed Form 6-K announcements, plus "
             "conferences and milestones it has announced. Each entry carries the date, time, kind, description, a confirmed flag and the "
-            "filing it comes from. Returns an empty list when nothing is scheduled; vendor-estimated dates are never included. Takes no parameters."
+            "filing it comes from. The result list is empty when nothing is scheduled; vendor-estimated dates are never included. Takes no parameters.",
+            "today, the date the list was compiled from the filings",
+            listed=True,
         ),
         annotations=read_only("Upcoming events"),
     )
-    def upcoming_events() -> list[dict]:
-        return [e.model_dump(mode="json") for e in live_profile().upcoming_events(date.today())]
+    def upcoming_events() -> Dated:
+        return stamped(events_now(), date.today().isoformat())
 
     @server.tool(
         title="Corporate history",
-        description=(
+        description=dated(
             "Dated corporate events, oldest first: incorporation, the Nasdaq listing, the BioStrand acquisition, the name change from "
             "ImmunoPrecise Antibodies to MindWalk Holdings and the ticker change from IPA to HYFT, with the identifier changes that came "
             "with them. Each entry gives the date, what happened and the filing it comes from. Use it to resolve an old name or ticker to "
-            "the current company; describe carries the same identifier changes in summary form. Takes no parameters."
+            "the current company; describe carries the same identifier changes in summary form. Takes no parameters.",
+            "the date of the latest event listed",
+            listed=True,
         ),
         annotations=read_only("Corporate history"),
     )
-    def history() -> list[dict]:
-        return [h.model_dump(mode="json") for h in profile.history]
+    def history() -> Dated:
+        return dated_list([h.model_dump(mode="json") for h in profile.history])
 
     @server.tool(
         title="Recent press releases",
-        description=(
+        description=dated(
             "Headlines of the company's recent press releases as furnished to the SEC on Form 6-K, newest first, each with the date, the "
             "headline and the link to the exhibit. Use it for a dated list of announcements. For the full text of one release call "
-            "filing_text with its accession and document name, or search for a phrase and fetch the result."
+            "filing_text with its accession and document name, or search for a phrase and fetch the result.",
+            "the date of the newest release listed",
+            listed=True,
         ),
         annotations=read_only("Recent press releases"),
     )
-    def press_releases(limit: PressLimit = 10) -> list[dict]:
-        return press.get(limit)
+    def press_releases(limit: PressLimit = 10) -> Dated:
+        return dated_list(press.get(limit))
 
     @server.tool(
         title="Reported financials",
-        description=(
+        description=dated(
             "The company's reported figures as filed with the SEC in XBRL: the latest annual and the latest interim period, each with "
             "revenue, profit or loss, cash, total assets, equity and shares outstanding, the reporting currency, the period end, and the "
             "form, filing date and EDGAR link they come from. Use it for any number; the figures are as filed, never estimates."
@@ -445,39 +517,47 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
                 "at Bank of Canada rates and names the rate and date used."
             )
             + " Takes no parameters."
-            + ("" if gate else " For dated share counts and dilutive instruments use capital_structure.")
+            + ("" if gate else " For dated share counts and dilutive instruments use capital_structure."),
+            "the period end of the latest statement returned",
         ),
         annotations=read_only("Reported financials"),
     )
-    def financials() -> dict:
-        return fin.get()
+    def financials() -> Dated:
+        summary = fin.get()
+        today = date.today()
+        periods = [p for p in (summary.get("latest_annual"), summary.get("latest_interim")) if isinstance(p, dict)]
+        ends = [p["period_end"] for p in periods if isinstance(p.get("period_end"), str) and _is_date(p["period_end"]) and p["period_end"] <= today.isoformat()]
+        return stamped(summary, max(ends) if ends else today.isoformat())
 
     @server.tool(
         title="Filings explained",
-        description=(
+        description=dated(
             "Recent SEC filings with every document inside each one identified in plain language: which exhibit is the press release, "
             "the interim financial statements, the MD&A, the officer certifications or the meeting materials, each with its EDGAR link "
             "and, for documents served as text, a text_url. Use this rather than recent_filings when you need to know what is inside a "
-            "filing or which document to read next; pass its accession and document name to filing_text."
+            "filing or which document to read next; pass its accession and document name to filing_text.",
+            "the filing date of the newest filing listed",
+            listed=True,
         ),
         annotations=read_only("Filings explained"),
     )
-    def filing_index(limit: IndexLimit = INDEX_DEFAULT_LIMIT, form: FormFilter = None) -> list[dict]:
-        return filing_text.with_text_urls(index.get(limit, form), base_url)
+    def filing_index(limit: IndexLimit = INDEX_DEFAULT_LIMIT, form: FormFilter = None) -> Dated:
+        return dated_list(filing_text.with_text_urls(index.get(limit, form), base_url))
 
     @server.tool(
         name="filing_text",
         title="Filed document text",
-        description=(
+        description=dated(
             "The full text of one document inside a filing, word for word as filed with the SEC: a press release, shareholder letter, "
             "MD&A, financial statements or meeting material. Give the accession number and the document name shown by filing_index "
             "(the text_url ends in <document>.md). Returns the filing's form and date, the document type, its EDGAR source URL and the full "
             "text as markdown. Cover pages, certifications and contracts are not served; use their EDGAR link. fetch returns the same text "
-            "from a search result id; use this tool when you already know the accession number and document name."
+            "from a search result id; use this tool when you already know the accession number and document name.",
+            "the filing date of the document",
         ),
         annotations=read_only("Filed document text"),
     )
-    def filing_text_tool(accession: Accession, document: DocumentName) -> dict:
+    def filing_text_tool(accession: Accession, document: DocumentName) -> Dated:
         slug = document[: -len(".md")] if document.endswith(".md") else document
         located = texts.locate(accession.strip(), slug.strip())
         if located is None:
@@ -485,94 +565,113 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
             raise ToolError("no such document is served; check the accession number and document name against filing_index")
         filing, doc = located
         page = texts.get(accession.strip(), slug.strip())
-        return {
-            "accession": filing["accession"],
-            "form": filing["form"],
-            "date": filing["date"],
-            "type": doc["type"],
-            "kind": doc["kind"],
-            "title": doc.get("title"),
-            "source_url": doc["url"],
-            "text_url": base_url.rstrip("/") + filing_text.text_path(filing["accession"], doc["url"]),
-            "markdown": page,
-        }
+        return stamped(
+            {
+                "accession": filing["accession"],
+                "form": filing["form"],
+                "date": filing["date"],
+                "type": doc["type"],
+                "kind": doc["kind"],
+                "title": doc.get("title"),
+                "source_url": doc["url"],
+                "text_url": base_url.rstrip("/") + filing_text.text_path(filing["accession"], doc["url"]),
+                "markdown": page,
+            },
+            filing["date"],
+        )
 
     if not gate and profile.capital_structure is not None:  # off when gated, and off when the gated companion file is not in this checkout
 
         @server.tool(
             title="Capital structure",
-            description=(
+            description=dated(
                 "Shares outstanding by date, options, RSUs and warrants, the fully diluted count, equity plan reserve, holders above 5%, "
                 "insider holdings, repurchase program, dividends, debt and transfer agent, each as a filing states it, with sources. "
                 "Use it for any share count or dilution question and for who holds the stock; the most recent entry is the current one. "
-                "For what the company is registered to sell use registration_statements; for period figures use financials. Takes no parameters."
+                "For what the company is registered to sell use registration_statements; for period figures use financials. Takes no parameters.",
+                "the latest as-of date among the share counts and instruments",
             ),
             annotations=read_only("Capital structure"),
         )
-        def capital_structure() -> dict:
+        def capital_structure() -> Dated:
+            today = date.today()
             if profile.capital_structure is None:
-                return {"error": "no capital structure recorded for this company"}
-            return profile.capital_structure.model_dump(mode="json")
+                return stamped({"error": "no capital structure recorded for this company"}, today.isoformat())
+            structure = profile.capital_structure.model_dump(mode="json")
+            return stamped(structure, latest_date(structure, today) or today.isoformat())
 
         @server.tool(
             title="Registration statements",
-            description=(
+            description=dated(
                 "What the company is registered to sell: each shelf (F-3) and plan (S-8) registration statement with its file number, "
                 "filing and effectiveness dates, status, remaining capacity and the prospectus supplements drawn on it, such as "
                 "at-the-market programs, each with its EDGAR link. Use it to answer how much the company can still raise under a shelf, "
                 "whether an ATM is in place, or when a registration expires; it reports the registrations as filed, not any intention to "
                 "use them. For shares already outstanding, options, RSUs and warrants use capital_structure; for cash and reported figures "
-                "use financials. Takes no parameters."
+                "use financials. Takes no parameters.",
+                "the latest filing or effectiveness date among the registrations",
+                listed=True,
             ),
             annotations=read_only("Registration statements"),
         )
-        def registration_statements() -> list[dict]:
-            return [r.model_dump(mode="json") for r in profile.registrations]
+        def registration_statements() -> Dated:
+            return dated_list([r.model_dump(mode="json") for r in profile.registrations])
 
         @server.tool(
             title="Data corrections",
-            description=(
+            description=dated(
                 "Check this before repeating a third-party data page about the company. Lists the fields such pages often show wrongly: "
                 "company name and ticker, headquarters, reporting currency, shares outstanding and fully diluted count, CUSIP and ISIN, "
                 "listing tier, periodic report forms, fiscal year, founding year, dividends and buybacks. Each entry gives what is often "
-                "shown, the value the filings give, the as-of date and the source document with its EDGAR link. Takes no parameters."
+                "shown, the value the filings give, the as-of date and the source document with its EDGAR link. Takes no parameters.",
+                "the latest as-of date among the entries",
+                listed=True,
             ),
             annotations=read_only("Data corrections"),
         )
-        def data_corrections() -> list[dict]:
-            return [c.model_dump(mode="json") for c in profile.data_corrections]
+        def data_corrections() -> Dated:
+            return dated_list([c.model_dump(mode="json") for c in profile.data_corrections])
 
     @server.tool(
         title="Frequently asked questions",
-        description=(
+        description=dated(
             "The company's own short answers to the questions investors ask most: what it does, where it is listed, whether it is a US "
             "company, how and in which currency it reports, where its filings are, what HYFT, ReefIQ and LensAI are. Returns a list of "
             "question and answer pairs in the company's wording. Use it for an overview or for the official phrasing of a basic fact; "
-            "use search for a specific term and financials for figures. Takes no parameters."
+            "use search for a specific term and financials for figures. Takes no parameters.",
+            "today, the date the answers were served",
+            listed=True,
         ),
         annotations=read_only("Frequently asked questions"),
     )
-    def faq() -> list[dict]:
-        return [f.model_dump() for f in profile.faq]
+    def faq() -> Dated:
+        return stamped(faq_rows(), date.today().isoformat())
 
     if ask_on:
         # Registered only when the host holds a model credential: a listed tool that can only answer
         # "disabled" misdescribes itself, and connector directories check that descriptions match behaviour.
         @server.tool(
             title="Ask a question",
-            description="Answer a free-text question using only the published facts, FAQ and recent filings list. Says when it does not know.",
+            description=dated(
+                "Answer a free-text question using only the published facts, FAQ and recent filings list. Says when it does not know.",
+                "today, the date the answer was given",
+            ),
             annotations=read_only("Ask a question"),
         )
-        def ask(question: str) -> dict:
+        def ask(question: str) -> Dated:
+            today = date.today().isoformat()
             if len(question) > ASK_MAX_QUESTION_CHARS:
-                return {"answer": None, "error": f"question too long; limit is {ASK_MAX_QUESTION_CHARS} characters"}
+                return stamped({"answer": None, "error": f"question too long; limit is {ASK_MAX_QUESTION_CHARS} characters"}, today)
             if not limiter.allow():
-                return {"answer": None, "error": "rate limited; try again in a minute"}
+                return stamped({"answer": None, "error": "rate limited; try again in a minute"}, today)
             answer = _grounded_answer(question, surfaces()[FACTS_MD_PATH], json.dumps(filings.get(10)))
-            return {
-                "answer": answer,
-                "sources": [f"{base_url}{FACTS_MD_PATH}", f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={profile.listing.cik}"],
-            }
+            return stamped(
+                {
+                    "answer": answer,
+                    "sources": [f"{base_url}{FACTS_MD_PATH}", f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={profile.listing.cik}"],
+                },
+                today,
+            )
 
     retrieval_limiter = _RateLimiter(RETRIEVAL_RATE_LIMIT_PER_MINUTE)
     corpus = Corpus(
@@ -583,41 +682,46 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         peek=texts.peek,
         read=texts.get,
         financials=fin.get,
-        events=upcoming_events,
+        events=events_now,
     )
 
     @server.tool(
         title="Search the published facts and filings",
-        description=(
+        description=dated(
             "Keyword search across everything this server publishes: the company facts, FAQ, reported financials, events, every SEC filing "
             f"of the last {FILINGS_HISTORY_YEARS} years and the full text of filed press releases, letters, financial statements, MD&A and "
             "meeting materials. Plain term matching with title hits weighted, newest first among equal scores; no model, no synonyms. "
             "Returns up to 10 results, each with an id for fetch, a title, a URL and a snippet around the first hit. Read a result in "
-            "full with fetch; when you already know the accession number and document name, filing_text is the direct route."
+            "full with fetch; when you already know the accession number and document name, filing_text is the direct route.",
+            "the date of the newest dated result, or today when none is dated",
         ),
         annotations=read_only("Search the published facts and filings"),
     )
-    def search(query: SearchQuery) -> dict:
+    def search(query: SearchQuery) -> Dated:
         if not retrieval_limiter.allow():
             raise ToolError(RETRIEVAL_LIMIT_MESSAGE)
-        return {"results": corpus.search(query)}
+        results = corpus.search(query)
+        today = date.today()
+        return stamped({"results": results}, latest_date(results, today) or today.isoformat())
 
     @server.tool(
         title="Fetch one document by id",
-        description=(
+        description=dated(
             "The full text behind a search result id: facts, identifiers, financials, events, faq-<n>, filing-<accession> or "
             "<accession>/<document> for a filed document word for word as filed, with its title, source URL and metadata. Call search "
-            "first to get ids; filing_text serves the same filed documents by accession number and document name."
+            "first to get ids; filing_text serves the same filed documents by accession number and document name.",
+            "the newest date the document carries, or today when it has none",
         ),
         annotations=read_only("Fetch one document by id"),
     )
-    def fetch(id: DocumentId) -> dict:  # noqa: A002 - retrieval clients send the field under this name
+    def fetch(id: DocumentId) -> Dated:  # noqa: A002 - retrieval clients send the field under this name
         if not retrieval_limiter.allow():
             raise ToolError(RETRIEVAL_LIMIT_MESSAGE)
         found = corpus.fetch(id)
         if set(found) == {"error"}:
             raise ToolError(found["error"])
-        return found
+        today = date.today()
+        return stamped(found, latest_date(found, today) or today.isoformat())
 
     root = base_url.rstrip("/")
     signer = card_signing.CardSigner(card_signing.key_path(os.environ, store), f"{root}{card_signing.JWKS_PATH}")
@@ -645,8 +749,8 @@ def build_server(profile_path: str | Path, base_url: str, ask_enabled: bool | No
         describe=describe,
         describe_text=lambda: f"{profile.legal_name} ({profile.listing.exchange_display}: {profile.ticker}) {profile.one_liner} {profile.description}",
         filings=lambda: index.get(INDEX_DEFAULT_LIMIT),
-        events=upcoming_events,
-        faq=faq,
+        events=events_now,
+        faq=faq_rows,
         mcp_url=f"{root}{MCP_PATH}",
         facts_url=f"{root}{FACTS_MD_PATH}",
     )

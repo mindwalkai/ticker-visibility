@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import threading
 import time
 from datetime import date
@@ -496,7 +495,7 @@ async def test_upcoming_events_tool_merges_profile_and_filings(monkeypatch):
     server = build_server(PROFILE, "https://agent.example.com", ask_enabled=False, gated=True)
     server.tv_events.refresh()
     result = await server.call_tool("upcoming_events", {})
-    rows = [json.loads(c.text) for c in result.content] if hasattr(result, "content") else list(result)  # one content block per event
+    rows = result.structured_content["result"]  # the list sits under result, next to as_of
     titles = {r["title"] for r in rows}
     assert "Q3 2099" in titles
     for e in load_profile(PROFILE).upcoming_events(date.today()):
